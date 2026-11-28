@@ -1,0 +1,270 @@
+name: Android Build (APK)
+
+# Compila o APK no GitHub Actions. Tudo roda na nuvem: nao precisa de PC.
+# Como usar pelo celular: aba "Actions" -> "Android Build (APK)" -> "Run workflow".
+# O APK pronto fica em "Artifacts" no fim da execucao (baixe pelo navegador do celular).
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: "Arquiteturas do APK (both = funciona em qualquer celular, build mais demorado)"
+        type: choice
+        default: both
+        options:
+          - both
+          - arm64
+          - armv7
+      optimize_assets:
+        description: "Otimizar PNGs (sem perda) SO durante este build - APK menor"
+        type: boolean
+        default: true
+      lossy_png:
+        description: "Compressao de PNG COM perda (pngquant) - APK bem menor, pode alterar cores"
+        type: boolean
+        default: false
+      rebuild_lime:
+        description: "Recompilar as libs nativas do Lime para Android (so se o build reclamar de .so/ndll faltando)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HAXE_VERSION: "4.2.5"
+  LIME_VERSION: "7.9.0"
+  OPENFL_VERSION: "9.1.0"
+  FLIXEL_VERSION: "4.11.0"
+  FLIXEL_ADDONS_VERSION: "2.11.0"
+  FLIXEL_UI_VERSION: "2.4.0"
+  HSCRIPT_VERSION: "2.4.0"
+  HXCPP_VERSION: "4.2.1"
+  NDK_VERSION: "r21e"
+  JAVA_VERSION: "11"
+  ANDROID_PLATFORM: "29"
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+
+    steps:
+      - name: Baixar o repositorio
+        uses: actions/checkout@v4
+
+      # ---------------------------------------------------------------
+      # 1) Confere o projeto ANTES de gastar minutos de build
+      # ---------------------------------------------------------------
+      - name: Conferir arquivos do projeto
+        run: |
+          set -e
+          echo "== Raiz do repositorio =="
+          ls -la
+          fail=0
+
+          [ -f Project.xml ] || { echo "::error::Project.xml nao encontrado na raiz do repositorio"; fail=1; }
+          [ -d source ]      || { echo "::error::pasta source/ nao encontrada"; fail=1; }
+
+          if [ ! -d assets/preload ]; then
+            echo "::error::assets/preload nao encontrado. O Project.xml usa assets/preload, assets/songs, assets/shared, assets/agoti etc. Suba a pasta assets completa no repositorio."
+            fail=1
+          fi
+          for d in songs shared tutorial agoti week6; do
+            [ -d "assets/$d" ] || echo "::warning::assets/$d nao existe (o Project.xml referencia essa pasta)"
+          done
+          for f in art/icon16.png art/icon32.png art/icon64.png art/iconOG.png; do
+            [ -f "$f" ] || echo "::warning::$f nao existe (icone do app)"
+          done
+          [ -f source/MobileControls.hx ] || echo "::warning::source/MobileControls.hx nao existe - os controles de toque nao estao no repositorio"
+
+          [ "$fail" = "0" ] || exit 1
+          echo "Projeto OK."
+
+      # ---------------------------------------------------------------
+      # 2) Ferramentas (ordem importa: sdkmanager precisa do Java padrao do
+      #    runner, o Java 11 do Lime/Gradle entra depois)
+      # ---------------------------------------------------------------
+      - name: Instalar Haxe
+        uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: ${{ env.HAXE_VERSION }}
+
+      - name: Instalar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar plataformas do Android SDK
+        run: |
+          set -e
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-${ANDROID_PLATFORM}" "build-tools;29.0.3" "build-tools;28.0.3"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+
+      - name: Instalar Android NDK
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: false
+
+      - name: Instalar Java 11 (Gradle do Lime)
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: ${{ env.JAVA_VERSION }}
+
+      # ---------------------------------------------------------------
+      # 3) Bibliotecas Haxe com versoes FIXAS (o Kade Engine 1.4.2 e de 2021;
+      #    versoes novas das libs quebram a compilacao)
+      # ---------------------------------------------------------------
+      - name: Instalar bibliotecas Haxe
+        run: |
+          set -e
+          haxelib setup "$HOME/haxelib"
+
+          # install <nome> <versao> [fallback]
+          # sem "fallback": se a versao nao existir, o build para com erro claro.
+          # com "fallback": tenta a versao fixa e, se nao existir, usa a mais recente.
+          install() {
+            name="$1"; ver="$2"; mode="${3:-strict}"
+            if [ -n "$ver" ] && haxelib install "$name" "$ver"; then return 0; fi
+            if [ "$mode" = "fallback" ]; then
+              echo "::warning::$name $ver indisponivel; usando a versao mais recente"
+              haxelib install "$name"
+            else
+              echo "::error::Nao consegui instalar $name $ver"
+              exit 1
+            fi
+          }
+
+          install hxcpp          "$HXCPP_VERSION"
+          install lime           "$LIME_VERSION"
+          install openfl         "$OPENFL_VERSION"
+          install flixel         "$FLIXEL_VERSION"
+          install flixel-addons  "$FLIXEL_ADDONS_VERSION"
+          install flixel-ui      "$FLIXEL_UI_VERSION"      fallback
+          install hscript        "$HSCRIPT_VERSION"        fallback
+          install newgrounds     ""                        fallback
+
+          echo "== Bibliotecas instaladas =="
+          haxelib list
+
+      - name: Configurar o Lime para Android
+        run: |
+          set -e
+          # prepara o Lime (pode avisar algo; nao e fatal) e grava os caminhos do Android
+          haxelib run lime setup -alias -y < /dev/null || echo "::warning::lime setup retornou aviso (seguindo)"
+          haxelib run lime config ANDROID_SDK "$ANDROID_HOME"
+          haxelib run lime config ANDROID_NDK_ROOT "${{ steps.ndk.outputs.ndk-path }}"
+          haxelib run lime config JAVA_HOME "$JAVA_HOME"
+          haxelib run lime config ANDROID_SETUP true
+          echo "== ~/.lime/config.xml =="
+          cat "$HOME/.lime/config.xml" || true
+          echo "== libs nativas do Lime (ndll) =="
+          ls "$(haxelib libpath lime)ndll" 2>/dev/null || echo "(sem pasta ndll)"
+
+      - name: Recompilar libs nativas do Lime (opcional)
+        if: ${{ inputs.rebuild_lime }}
+        run: |
+          set -e
+          haxelib run lime rebuild android -release -nocolor
+
+      # ---------------------------------------------------------------
+      # 4) Otimizacoes que valem SOMENTE para este build (nada e commitado)
+      # ---------------------------------------------------------------
+      - name: Converter shaders de PC para mobile (GLSL ES, se existirem)
+        run: |
+          python3 .github/scripts/convert_shaders.py assets --report shader-report.txt || echo "::warning::conversao de shaders falhou (nao fatal)"
+          cat shader-report.txt 2>/dev/null || true
+
+      - name: Otimizar texturas PNG (sem perda)
+        if: ${{ inputs.optimize_assets }}
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq optipng
+          before=$(du -sm assets | cut -f1)
+          find assets -type f -name '*.png' -print0 | xargs -0 -r -P "$(nproc)" -n 8 optipng -o2 -quiet -strip all || echo "::warning::optipng terminou com avisos"
+          after=$(du -sm assets | cut -f1)
+          echo "assets: ${before} MB -> ${after} MB"
+          echo "### Otimizacao de PNG (so neste build)" >> "$GITHUB_STEP_SUMMARY"
+          echo "assets: ${before} MB -> ${after} MB" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comprimir PNG com perda (pngquant)
+        if: ${{ inputs.lossy_png }}
+        run: |
+          set -e
+          sudo apt-get install -y -qq pngquant
+          find assets -type f -name '*.png' -print0 | xargs -0 -r -P "$(nproc)" -n 4 pngquant --quality=70-95 --speed 3 --skip-if-larger --force --ext .png || true
+
+      # ---------------------------------------------------------------
+      # 5) Build
+      # ---------------------------------------------------------------
+      - name: Compilar APK
+        run: |
+          set -o pipefail
+          case "${{ inputs.arch }}" in
+            arm64) ARCH="-arm64" ;;
+            armv7) ARCH="-armv7" ;;
+            *)     ARCH="-arm64 -armv7" ;;
+          esac
+          echo "Arquiteturas: $ARCH"
+          haxelib run lime build android -final $ARCH -nocolor -v 2>&1 | tee build.log
+
+      # ---------------------------------------------------------------
+      # 6) Recolher o APK (assina com chave de debug se vier "unsigned")
+      # ---------------------------------------------------------------
+      - name: Recolher e assinar APK
+        run: |
+          set -e
+          mkdir -p apk
+          find export -type f -name '*.apk' | tee apk-list.txt
+          [ -s apk-list.txt ] || { echo "::error::Nenhum APK foi gerado. Veja o build.log (artifact)."; exit 1; }
+
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          i=0
+          while read -r f; do
+            i=$((i+1))
+            base=$(basename "$f" .apk)
+            case "$base" in
+              *unsigned*)
+                echo "APK sem assinatura: $f -> assinando com chave de debug"
+                [ -f debug.keystore ] || keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
+                  -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+                "$BT/zipalign" -f -p 4 "$f" "apk/aligned_$i.apk"
+                "$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android \
+                  --out "apk/AgotiMobile-$i.apk" "apk/aligned_$i.apk"
+                rm -f "apk/aligned_$i.apk"
+                ;;
+              *)
+                cp "$f" "apk/AgotiMobile-$i.apk"
+                ;;
+            esac
+          done < apk-list.txt
+
+          ls -la apk
+          echo "### APK gerado" >> "$GITHUB_STEP_SUMMARY"
+          ls -la apk | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enviar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AgotiMobile-APK
+          path: apk/*.apk
+          if-no-files-found: error
+
+      - name: Enviar logs (sempre)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build.log
+            shader-report.txt
+            apk-list.txt
+          if-no-files-found: ignore

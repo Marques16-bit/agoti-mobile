@@ -1,0 +1,110 @@
+name: Extrair ZIP na raiz do repositorio
+
+# Para atualizar o projeto SO PELO CELULAR:
+#  1) No GitHub (app ou navegador), envie o .zip para a RAIZ do repositorio
+#     (Add file -> Upload files).
+#  2) Aba "Actions" -> "Extrair ZIP na raiz do repositorio" -> "Run workflow".
+#  3) O workflow descompacta tudo na raiz (sobrescrevendo os arquivos), apaga o
+#     .zip e faz o commit sozinho.
+#
+# OBSERVACAO SOBRE .github/workflows: por seguranca o GitHub NAO deixa o token
+# padrao (GITHUB_TOKEN) alterar arquivos de workflow. Entao, por padrao, os
+# arquivos dentro de .github/workflows/ do zip sao PULADOS e listados no log.
+# Se quiser que eles tambem sejam atualizados, crie o segredo PUSH_TOKEN
+# (um Personal Access Token com permissao de "workflow") em
+# Settings -> Secrets and variables -> Actions.
+
+on:
+  workflow_dispatch:
+    inputs:
+      zip_path:
+        description: "Caminho do zip no repositorio (relativo a raiz)"
+        type: string
+        default: "agoti-mobile-main.zip"
+      delete_zip:
+        description: "Apagar o zip do repositorio depois de extrair"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: extract-zip-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    name: Extrair e commitar
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar o repositorio
+        uses: actions/checkout@v4
+        with:
+          # com PUSH_TOKEN (opcional) tambem da para atualizar .github/workflows
+          token: ${{ secrets.PUSH_TOKEN || github.token }}
+
+      - name: Extrair o zip na raiz
+        env:
+          ZIP_PATH: ${{ inputs.zip_path }}
+          HAS_PUSH_TOKEN: ${{ secrets.PUSH_TOKEN != '' }}
+        run: |
+          set -e
+
+          if [ ! -f "$ZIP_PATH" ]; then
+            echo "::error::Zip '$ZIP_PATH' nao encontrado na raiz do repositorio. Envie o arquivo primeiro (Add file -> Upload files)."
+            echo "Arquivos .zip encontrados:"
+            find . -maxdepth 2 -name '*.zip' -not -path './.git/*' || true
+            exit 1
+          fi
+
+          rm -rf /tmp/unz && mkdir -p /tmp/unz
+          unzip -q -o "$ZIP_PATH" -d /tmp/unz
+          rm -rf /tmp/unz/__MACOSX
+
+          # Se o zip tem UMA unica pasta na raiz (ex.: agoti-mobile-main/), usa o conteudo dela
+          count=$(find /tmp/unz -mindepth 1 -maxdepth 1 | wc -l)
+          if [ "$count" -eq 1 ] && [ -d "$(find /tmp/unz -mindepth 1 -maxdepth 1)" ]; then
+            SRC="$(find /tmp/unz -mindepth 1 -maxdepth 1)"
+            echo "Zip com pasta unica: $(basename "$SRC") -> usando o conteudo dela na raiz"
+          else
+            SRC=/tmp/unz
+          fi
+
+          echo "== Conteudo que sera copiado =="
+          (cd "$SRC" && find . -type f | sort | head -200)
+
+          # Copia por cima (inclui arquivos ocultos). O zip nao traz .git, entao o historico fica intacto.
+          rm -rf "$SRC/.git"
+          cp -a "$SRC"/. ./
+
+          if [ "${{ inputs.delete_zip }}" = "true" ]; then
+            git rm -q -f --ignore-unmatch "$ZIP_PATH" || rm -f "$ZIP_PATH"
+          fi
+
+          # Sem PUSH_TOKEN o GitHub recusa alteracoes em .github/workflows: desfaz so essas
+          if [ "$HAS_PUSH_TOKEN" != "true" ]; then
+            changed=$(git status --porcelain -- .github/workflows | awk '{print $2}' || true)
+            if [ -n "$changed" ]; then
+              echo "::warning::Arquivos de workflow do zip foram PULADOS (sem o segredo PUSH_TOKEN). Crie/atualize-os manualmente pelo GitHub:"
+              echo "$changed"
+              git checkout -- .github/workflows 2>/dev/null || true
+              git clean -fdq -- .github/workflows
+            fi
+          fi
+
+      - name: Commit e push
+        run: |
+          set -e
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nada mudou: o repositorio ja esta igual ao conteudo do zip."
+            exit 0
+          fi
+          git commit -q -m "Extrair ${{ inputs.zip_path }} na raiz (workflow)"
+          git push origin "HEAD:${{ github.ref_name }}"
+          echo "### Zip extraido e commitado" >> "$GITHUB_STEP_SUMMARY"
+          git show --stat --oneline HEAD | head -60 | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
