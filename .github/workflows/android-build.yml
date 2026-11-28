@@ -103,8 +103,12 @@ jobs:
           distribution: zulu
           java-version: "17"
 
+      # packages vazio: o padrao da action tenta instalar o pacote "tools", que nao existe mais
+      # ("Failed to find package 'tools'"). Os pacotes certos sao instalados no passo seguinte.
       - name: Instalar Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ""
 
       - name: Instalar plataformas do Android SDK
         run: |
