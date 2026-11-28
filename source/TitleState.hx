@@ -50,11 +50,12 @@ class TitleState extends MusicBeatState
 
 	override public function create():Void
 	{
-		#if polymod
+		// celular: sem Polymod e sem pasta de replays (o APK e somente leitura)
+		#if (polymod && !mobile)
 		polymod.Polymod.init({modRoot: "mods", dirs: ['introMod']});
 		#end
 		
-		#if sys
+		#if (sys && !mobile)
 		if (!sys.FileSystem.exists(Sys.getCwd() + "/assets/replays"))
 			sys.FileSystem.createDirectory(Sys.getCwd() + "/assets/replays");
 		#end
@@ -311,6 +312,10 @@ class TitleState extends MusicBeatState
 
 				// Get current version of Kade Engine
 
+				#if mobile
+				// celular: nao verifica versao do Kade Engine (evita a tela de "outdated")
+				FlxG.switchState(new MainMenuState());
+				#else
 				var http = new haxe.Http("https://raw.githubusercontent.com/KadeDev/Kade-Engine/master/version.downloadMe");
 
 				http.onData = function (data:String) {
@@ -333,6 +338,7 @@ class TitleState extends MusicBeatState
 				}
 				
 				http.request();
+				#end
 
 			});
 			// FlxG.sound.play(Paths.music('titleShoot'), 0.7);

@@ -21,7 +21,9 @@ class OptionsMenu extends MusicBeatState
 
 	var options:Array<OptionCatagory> = [
 		new OptionCatagory("Gameplay", [
+			#if !mobile
 			new DFJKOption(controls),
+			#end
 			new GhostTapOption("Ghost Tapping is when you tap a direction and it doesn't give you a miss."),
 			new Judgement("Customize your Hit Timings (LEFT or RIGHT)"),
 			#if desktop
@@ -43,6 +45,10 @@ class OptionsMenu extends MusicBeatState
 			new NPSDisplayOption("Shows your current Notes Per Second.")
 		]),
 		
+		#if (mobile || MOBILE_CONTROLS)
+		new OptionCatagory("Mobile Settings", MobileOptions.build()),
+		#end
+		
 		new OptionCatagory("Misc", [
 			#if desktop
 			new FPSOption("Toggle the FPS Counter"),
@@ -59,6 +65,8 @@ class OptionsMenu extends MusicBeatState
 	public static var versionShit:FlxText;
 
 	var currentSelectedCat:OptionCatagory;
+
+	var backBtn:MobileButton;
 
 	override function create()
 	{
@@ -89,6 +97,13 @@ class OptionsMenu extends MusicBeatState
 		versionShit.setFormat("VCR OSD Mono", 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		add(versionShit);
 
+		// celular: botao de voltar na tela (o botao voltar do Android tambem funciona)
+		if (MobileSettings.ENABLED)
+		{
+			backBtn = new MobileButton(12, FlxG.height - 96, 150, 52, "BACK", 0xFF8A2BE2);
+			add(backBtn);
+		}
+
 		super.create();
 	}
 
@@ -99,9 +114,51 @@ class OptionsMenu extends MusicBeatState
 	{
 		super.update(elapsed);
 
-			if (controls.BACK && !isCat)
+		// ---- toque: tocar numa linha seleciona; tocar na selecionada ativa.
+		//      Em opcoes com valores (Safe Frames, Scroll Speed) tocar na metade
+		//      esquerda/direita da linha diminui/aumenta. Arrastar rola a lista. ----
+		var touchBack:Bool = false;
+		var touchAccept:Bool = false;
+		var touchLeft:Bool = false;
+		var touchRight:Bool = false;
+		var ev = TouchUtil.poll();
+
+		if (ev.steps != 0)
+			changeSelection(ev.steps);
+
+		if (ev.tap)
+		{
+			if (backBtn != null && backBtn.tapped(ev))
+			{
+				touchBack = true;
+			}
+			else
+			{
+				var row:Int = TouchUtil.rowAt(grpControls, ev.y);
+				if (row >= 0)
+				{
+					if (row != curSelected)
+						changeSelection(row - curSelected);
+					else
+					{
+						TouchUtil.flash(grpControls.members[row]);
+						if (isCat && currentSelectedCat.getOptions()[curSelected].getAccept())
+						{
+							if (ev.x < FlxG.width / 2)
+								touchLeft = true;
+							else
+								touchRight = true;
+						}
+						else
+							touchAccept = true;
+					}
+				}
+			}
+		}
+
+			if ((controls.BACK || touchBack) && !isCat)
 				FlxG.switchState(new MainMenuState());
-			else if (controls.BACK)
+			else if (controls.BACK || touchBack)
 			{
 				isCat = false;
 				grpControls.clear();
@@ -133,9 +190,9 @@ class OptionsMenu extends MusicBeatState
 						}
 					else
 					{
-						if (FlxG.keys.justPressed.RIGHT)
+						if (FlxG.keys.justPressed.RIGHT || touchRight)
 							currentSelectedCat.getOptions()[curSelected].right();
-						if (FlxG.keys.justPressed.LEFT)
+						if (FlxG.keys.justPressed.LEFT || touchLeft)
 							currentSelectedCat.getOptions()[curSelected].left();
 					}
 				}
@@ -178,7 +235,7 @@ class OptionsMenu extends MusicBeatState
 			if (controls.RESET)
 					FlxG.save.data.offset = 0;
 
-			if (controls.ACCEPT)
+			if (controls.ACCEPT || touchAccept)
 			{
 				if (isCat)
 				{

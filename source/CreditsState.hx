@@ -24,6 +24,8 @@ class CreditsState extends MusicBeatState
 
 	var bg:FlxSprite;
 
+	var backBtn:MobileButton;
+
 	override function create()
 	{
 		controlsStrings = CoolUtil.coolStringFile('AGOTI - MUSIC' + "\n" + "SUGARRATIO - ART" + "\n" + 'BRIGHTFYRE - PROGRAMMING' + "\n" + 'KULLIX - CHARTING');
@@ -49,6 +51,13 @@ class CreditsState extends MusicBeatState
 			// DONT PUT X IN THE FIRST PARAMETER OF new ALPHABET() !!
 		}
 
+		// celular: botao de voltar na tela (o botao voltar do Android tambem funciona)
+		if (MobileSettings.ENABLED)
+		{
+			backBtn = new MobileButton(12, FlxG.height - 66, 150, 52, "BACK", 0xFF8A2BE2);
+			add(backBtn);
+		}
+
 		super.create();
 	}
 
@@ -56,7 +65,37 @@ class CreditsState extends MusicBeatState
 	{
 		super.update(elapsed);
 
-			if (controls.BACK)
+		// ---- toque: tocar numa linha seleciona; tocar na selecionada abre o link; arrastar rola ----
+		var touchAccept:Bool = false;
+		var touchBack:Bool = false;
+		var ev = TouchUtil.poll();
+
+		if (ev.steps != 0)
+			changeSelection(ev.steps);
+
+		if (ev.tap)
+		{
+			if (backBtn != null && backBtn.tapped(ev))
+			{
+				touchBack = true;
+			}
+			else
+			{
+				var row:Int = TouchUtil.rowAt(grpControls, ev.y);
+				if (row >= 0)
+				{
+					if (row == curSelected)
+					{
+						touchAccept = true;
+						TouchUtil.flash(grpControls.members[row]);
+					}
+					else
+						changeSelection(row - curSelected);
+				}
+			}
+		}
+
+			if (controls.BACK || touchBack)
 				FlxG.switchState(new MainMenuState());
 			if (controls.UP_P)
 				changeSelection(-1);
@@ -64,31 +103,31 @@ class CreditsState extends MusicBeatState
 				changeSelection(1);
 	
 
-			if (controls.ACCEPT)
+			if (controls.ACCEPT || touchAccept)
 			{
 				switch(curSelected)
 				{
 					case 0:
-						#if linux
+						#if (linux && !mobile)
 						Sys.command('/usr/bin/xdg-open', ["https://www.youtube.com/channel/UCPM7_b1BzPxOerSEJmKxZCw", "&"]);
 						#else
 						FlxG.openURL('https://www.youtube.com/channel/UCPM7_b1BzPxOerSEJmKxZCw');
 						#end
 						
 					case 1:
-						#if linux
+						#if (linux && !mobile)
 						Sys.command('/usr/bin/xdg-open', ["https://www.youtube.com/channel/UC4-mqbe0P-NaWya4W79k5rg", "&"]);
 						#else
 						FlxG.openURL('https://www.youtube.com/channel/UC4-mqbe0P-NaWya4W79k5rg');
 						#end
 					case 2:
-						#if linux
+						#if (linux && !mobile)
 						Sys.command('/usr/bin/xdg-open', ["https://linktr.ee/BrightFyre", "&"]);
 						#else
 						FlxG.openURL('https://linktr.ee/BrightFyre');
 						#end
 					case 3:
-						#if linux
+						#if (linux && !mobile)
 						Sys.command('/usr/bin/xdg-open', ["https://www.youtube.com/channel/UCdJKWxltBKHdOltbvi6SGQg", "&"]);
 						#else
 						FlxG.openURL('https://www.youtube.com/channel/UCdJKWxltBKHdOltbvi6SGQg');

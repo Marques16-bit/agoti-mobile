@@ -4,6 +4,7 @@ import flixel.FlxG;
 import flixel.FlxObject;
 import flixel.FlxSubState;
 import flixel.math.FlxPoint;
+import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
 
@@ -13,6 +14,9 @@ class GameOverSubstate extends MusicBeatSubstate
 	var camFollow:FlxObject;
 
 	var stageSuffix:String = "";
+
+	// celular: evita que os toques das notas (ainda acontecendo quando voce morre) reiniciem sem querer
+	var tapDelay:Float = 0;
 
 	public function new(x:Float, y:Float)
 	{
@@ -37,13 +41,23 @@ class GameOverSubstate extends MusicBeatSubstate
 		FlxG.camera.target = null;
 
 		bf.playAnim('firstDeath');
+
+		#if (mobile || MOBILE_CONTROLS)
+		var hint:FlxText = new FlxText(0, FlxG.height - 60, FlxG.width, "TAP TO RETRY   -   BACK TO EXIT", 28);
+		hint.setFormat("VCR OSD Mono", 28, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		hint.scrollFactor.set();
+		add(hint);
+		#end
 	}
 
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
 
-		if (controls.ACCEPT)
+		tapDelay += elapsed;
+		var ev = TouchUtil.poll();
+
+		if (controls.ACCEPT || (ev.tap && tapDelay > 1))
 		{
 			endBullshit();
 		}

@@ -4,6 +4,14 @@
 
 	<app title="Friday Night Funkin' Kade Engine" file="Kade Engine" packageName="com.ninjamuffin99.funkin" package="com.ninjamuffin99.funkin" main="Main" version="0.2.7.1" company="ninjamuffin99" />
 
+	<!--Android: id do pacote proprio, nome de arquivo sem espaco e titulo SEM apostrofo
+		(um apostrofo no titulo quebra o strings.xml gerado para o Android)-->
+	<app title="FNF Agoti Mobile" file="AgotiMobile" packageName="com.agoti.mobile" package="com.agoti.mobile" if="android" />
+
+	<!--Android: versoes do SDK (as duas sintaxes aceitas pelo Lime; a que nao existir e ignorada)-->
+	<config:android target-sdk-version="29" minimum-sdk-version="21" if="android" />
+	<android target-sdk-version="29" minimum-sdk-version="21" if="android" />
+
 	<!--Switch Export with Unique ApplicationID and Icon-->
 	<set name="APP_ID" value="0x0100f6c013bbc000" />
 
@@ -44,7 +52,8 @@
 	<assets path="assets/preload" rename="assets" exclude="*.mp3" unless="web"/>
 	
 	<!-- <define name="PRELOAD_ALL" /> -->
-	<define name="PRELOAD_ALL" unless="web" />
+	<!--Celular: nao pre-carrega tudo na RAM (musicas/personagens carregam sob demanda)-->
+	<define name="PRELOAD_ALL" unless="web || mobile" />
 	<define name="NO_PRELOAD_ALL" unless="PRELOAD_ALL"/>
 	
 	<section if="PRELOAD_ALL">
@@ -73,12 +82,15 @@
 	<assets path="assets/tutorial" library="tutorial" exclude="*.mp3" unless="web"/>
 	<assets path="assets/agoti"    library="agoti"    exclude="*.ogg" if="web"/>
 	<assets path="assets/agoti"    library="agoti"    exclude="*.mp3" unless="web"/>
+	<!--A library "sol" aponta para a MESMA pasta assets/agoti e nenhum codigo a usa; no celular
+		isso so duplicaria todos os assets dentro do APK, entao fica de fora no mobile-->
 	<assets path="assets/agoti"    library="sol"    exclude="*.ogg" if="web"/>
-	<assets path="assets/agoti"    library="sol"    exclude="*.mp3" unless="web"/>
+	<assets path="assets/agoti"    library="sol"    exclude="*.mp3" unless="web || mobile"/>
 	<assets path="assets/week6"    library="week6"    exclude="*.ogg" if="web"/>
 	<assets path="assets/week6"    library="week6"    exclude="*.mp3" unless="web"/>
 	
-	<assets path='example_mods' rename='mods' embed='false'/>
+	<!--Mods por pasta (Polymod) so no PC: dentro do APK a pasta e somente leitura-->
+	<assets path='example_mods' rename='mods' embed='false' unless="mobile"/>
 	<assets path='art/readme.txt' rename='do NOT readme.txt' />
 	<!-- <template path='mods' /> -->
 	
@@ -103,7 +115,7 @@
 	<haxelib name="flixel-ui" />
 	<haxelib name="newgrounds"/>
 	<haxelib name="faxe" if='switch'/>
-	<haxelib name="polymod"/>
+	<haxelib name="polymod" unless="mobile"/>
 	<haxelib name="discord_rpc" if="windows"/>
 	<haxelib name="linc_luajit" if="windows"/>
 

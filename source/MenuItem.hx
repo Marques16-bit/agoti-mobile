@@ -31,7 +31,8 @@ class MenuItem extends FlxSpriteGroup
 	// if it runs at 144 fps, fake framerate will be like 14, and will update the graphic every 0.016666 * 3 seconds still???
 	// so it runs basically every so many seconds, not dependant on framerate??
 	// I'm still learning how math works thanks whoever is reading this lol
-	var fakeFramerate:Int = Math.round((1 / FlxG.elapsed) / 10);
+	// protegido contra FlxG.elapsed == 0 / frames muito lentos (evita divisao por zero no celular)
+	var fakeFramerate:Int = Std.int(Math.max(2, Math.min(60, Math.round(((FlxG.elapsed > 0) ? (1 / FlxG.elapsed) : 60) / 10))));
 
 	override function update(elapsed:Float)
 	{

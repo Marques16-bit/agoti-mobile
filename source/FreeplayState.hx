@@ -35,6 +35,8 @@ class FreeplayState extends MusicBeatState
 
 	private var iconArray:Array<HealthIcon> = [];
 
+	var backBtn:MobileButton;
+
 	override function create()
 	{
 		var initSonglist = CoolUtil.coolTextFile(Paths.txt('freeplaySonglist'));
@@ -121,6 +123,13 @@ class FreeplayState extends MusicBeatState
 
 		var swag:Alphabet = new Alphabet(1, 0, "swag");
 
+		// celular: botao de voltar na tela (o botao voltar do Android tambem funciona)
+		if (MobileSettings.ENABLED)
+		{
+			backBtn = new MobileButton(12, FlxG.height - 66, 150, 52, "BACK", 0xFF8A2BE2);
+			add(backBtn);
+		}
+
 		// JUST DOIN THIS SHIT FOR TESTING!!!
 		/* 
 			var md:String = Markdown.markdownToHtml(Assets.getText('CHANGELOG.md'));
@@ -177,9 +186,44 @@ class FreeplayState extends MusicBeatState
 
 		scoreText.text = "PERSONAL BEST:" + lerpScore;
 
+		// ---- toque: tocar numa musica seleciona; tocar na selecionada abre; arrastar rola;
+		//      tocar no quadro de pontos (canto superior direito) troca a dificuldade ----
+		var touchAccept:Bool = false;
+		var touchBack:Bool = false;
+		var ev = TouchUtil.poll();
+
+		if (ev.steps != 0)
+			changeSelection(ev.steps);
+
+		if (ev.tap)
+		{
+			if (backBtn != null && backBtn.tapped(ev))
+			{
+				touchBack = true;
+			}
+			else if (ev.y <= 66 && ev.x >= FlxG.width * 0.7 - 6)
+			{
+				changeDiff(ev.x < FlxG.width * 0.85 ? -1 : 1);
+			}
+			else
+			{
+				var row:Int = TouchUtil.rowAt(grpSongs, ev.y);
+				if (row >= 0)
+				{
+					if (row == curSelected)
+					{
+						touchAccept = true;
+						TouchUtil.flash(grpSongs.members[row]);
+					}
+					else
+						changeSelection(row - curSelected);
+				}
+			}
+		}
+
 		var upP = controls.UP_P;
 		var downP = controls.DOWN_P;
-		var accepted = controls.ACCEPT;
+		var accepted = controls.ACCEPT || touchAccept;
 
 		if (upP)
 		{
@@ -195,7 +239,7 @@ class FreeplayState extends MusicBeatState
 		if (controls.RIGHT_P)
 			changeDiff(1);
 
-		if (controls.BACK)
+		if (controls.BACK || touchBack)
 		{
 			FlxG.switchState(new MainMenuState());
 		}

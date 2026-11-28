@@ -131,6 +131,27 @@ class MainMenuState extends MusicBeatState
 
 		if (!selectedSomethin)
 		{
+			// toque direto em cada opcao do menu
+			var touchAccept:Bool = false;
+			var ev = TouchUtil.poll();
+			if (ev.tap)
+			{
+				for (spr in menuItems.members)
+				{
+					if (spr != null && spr.alive && TouchUtil.hits(ev.x, ev.y, spr, 16))
+					{
+						if (curSelected != spr.ID)
+						{
+							curSelected = spr.ID;
+							changeItem();
+						}
+						TouchUtil.bump(spr);
+						touchAccept = true;
+						break;
+					}
+				}
+			}
+
 			if (controls.UP_P)
 			{
 				FlxG.sound.play(Paths.sound('scrollMenu'));
@@ -148,7 +169,7 @@ class MainMenuState extends MusicBeatState
 				FlxG.switchState(new TitleState());
 			}
 
-			if (controls.ACCEPT)
+			if (controls.ACCEPT || touchAccept)
 			{
 					selectedSomethin = true;
 				FlxG.sound.play(Paths.sound('confirmMenu'));

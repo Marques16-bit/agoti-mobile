@@ -187,7 +187,7 @@ class DialogueBox extends FlxSpriteGroup
 			dialogueStarted = true;
 		}
 
-		if (FlxG.keys.justPressed.ANY  && dialogueStarted == true)
+		if ((FlxG.keys.justPressed.ANY || TouchUtil.justPressed()) && dialogueStarted == true)
 		{
 			remove(dialogue);
 				

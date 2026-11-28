@@ -64,6 +64,14 @@ class Main extends Sprite
 		var stageWidth:Int = Lib.current.stage.stageWidth;
 		var stageHeight:Int = Lib.current.stage.stageHeight;
 
+		#if mobile
+		// Celular: o jogo sempre roda em 1280x720 (o layout todo foi desenhado assim).
+		// O modo de escala padrao do Flixel mantem a proporcao e deixa faixas pretas
+		// nas laterais em telas mais largas (20:9, etc), sem distorcer nada.
+		// 60 FPS e o limite seguro para celulares fracos.
+		zoom = 1;
+		framerate = 60;
+		#else
 		if (zoom == -1)
 		{
 			var ratioX:Float = stageWidth / gameWidth;
@@ -72,6 +80,7 @@ class Main extends Sprite
 			gameWidth = Math.ceil(stageWidth / zoom);
 			gameHeight = Math.ceil(stageHeight / zoom);
 		}
+		#end
 
 		#if !debug
 		initialState = TitleState;
@@ -94,12 +103,15 @@ class Main extends Sprite
 	var fpsCounter:FPS;
 
 	public function toggleFPS(fpsEnabled:Bool):Void {
-		fpsCounter.visible = fpsEnabled;
+		// no celular o contador de FPS nao existe (fpsCounter == null)
+		if (fpsCounter != null)
+			fpsCounter.visible = fpsEnabled;
 	}
 
 	public function changeFPSColor(color:FlxColor)
 	{
-		fpsCounter.textColor = color;
+		if (fpsCounter != null)
+			fpsCounter.textColor = color;
 	}
 
 	public function setFPSCap(cap:Float)
@@ -114,6 +126,9 @@ class Main extends Sprite
 
 	public function getFPS():Float
 	{
+		// sem contador (celular): usa o limite de FPS configurado
+		if (fpsCounter == null)
+			return openfl.Lib.current.stage.frameRate;
 		return fpsCounter.currentFPS;
 	}
 }

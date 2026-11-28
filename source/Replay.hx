@@ -76,7 +76,8 @@ class Replay
 
         var data:String = Json.stringify(json);
 
-        #if sys
+        // celular: o APK e somente leitura (nao existe assets/replays); nao salva replays
+        #if (sys && !mobile)
         File.saveContent("assets/replays/replay-" + PlayState.SONG.song + "-time" + Date.now().getTime() + ".kadeReplay", data);
         #end
     }
@@ -84,7 +85,7 @@ class Replay
 
     public function LoadFromJSON()
     {
-        #if sys
+        #if (sys && !mobile)
         trace('loading ' + Sys.getCwd() + 'assets/replays/' + path + ' replay...');
         try
         {

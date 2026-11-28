@@ -57,6 +57,8 @@ class StoryMenuState extends MusicBeatState
 	var leftArrow:FlxSprite;
 	var rightArrow:FlxSprite;
 
+	var backBtn:MobileButton;
+
 	override function create()
 	{
 		#if windows
@@ -181,6 +183,13 @@ class StoryMenuState extends MusicBeatState
 
 		trace("Line 165");
 
+		// celular: botao de voltar na tela (o botao voltar do Android tambem funciona)
+		if (MobileSettings.ENABLED)
+		{
+			backBtn = new MobileButton(12, FlxG.height - 66, 150, 52, "BACK", 0xFF8A2BE2);
+			add(backBtn);
+		}
+
 		super.create();
 	}
 
@@ -202,6 +211,48 @@ class StoryMenuState extends MusicBeatState
 		{
 			lock.y = grpWeekText.members[lock.ID].y;
 		});
+
+		// ---- toque: tocar numa semana seleciona; tocar na selecionada inicia;
+		//      setas/nome da dificuldade trocam a dificuldade ----
+		var touchSelect:Bool = false;
+		var touchBack:Bool = false;
+		var ev = TouchUtil.poll();
+
+		if (!movedBack && !selectedWeek && ev.tap)
+		{
+			if (backBtn != null && backBtn.tapped(ev))
+			{
+				touchBack = true;
+			}
+			else if (difficultySelectors.visible && TouchUtil.hits(ev.x, ev.y, leftArrow, 24))
+			{
+				TouchUtil.bump(leftArrow);
+				FlxG.sound.play(Paths.sound('scrollMenu'));
+				changeDifficulty(-1);
+			}
+			else if (difficultySelectors.visible
+				&& (TouchUtil.hits(ev.x, ev.y, rightArrow, 24) || TouchUtil.hits(ev.x, ev.y, sprDifficulty, 16)))
+			{
+				TouchUtil.bump(rightArrow);
+				FlxG.sound.play(Paths.sound('scrollMenu'));
+				changeDifficulty(1);
+			}
+			else
+			{
+				for (i in 0...grpWeekText.members.length)
+				{
+					var item:MenuItem = grpWeekText.members[i];
+					if (item != null && Math.abs(ev.y - (item.y + item.height / 2)) < 60)
+					{
+						if (i == curWeek)
+							touchSelect = true;
+						else
+							changeWeek(i - curWeek);
+						break;
+					}
+				}
+			}
+		}
 
 		if (!movedBack)
 		{
@@ -233,13 +284,13 @@ class StoryMenuState extends MusicBeatState
 					changeDifficulty(-1);
 			}
 
-			if (controls.ACCEPT)
+			if (controls.ACCEPT || touchSelect)
 			{
 				selectWeek();
 			}
 		}
 
-		if (controls.BACK && !movedBack && !selectedWeek)
+		if ((controls.BACK || touchBack) && !movedBack && !selectedWeek)
 		{
 			FlxG.sound.play(Paths.sound('cancelMenu'));
 			movedBack = true;

@@ -44,6 +44,10 @@ class KadeEngineData
 
 		if (FlxG.save.data.fpsCap > 285 || FlxG.save.data.fpsCap < 60)
 			FlxG.save.data.fpsCap = 120; // baby proof so you can't hard lock ur copy of kade engine
+
+		#if mobile
+		FlxG.save.data.fpsCap = 60; // celular: 60 FPS fixo (a opcao de FPS cap so existe no PC)
+		#end
 		
 		if (FlxG.save.data.scrollSpeed == null)
 			FlxG.save.data.scrollSpeed = 1;
@@ -64,7 +68,10 @@ class KadeEngineData
 			FlxG.save.data.ghost = true;
 
 		if (FlxG.save.data.distractions == null)
-			FlxG.save.data.distractions = true;
+			FlxG.save.data.distractions = #if mobile false #else true #end; // celular: sem distracoes de cenario por padrao (mais leve)
+
+		// configuracoes do menu Mobile Settings
+		MobileSettings.init();
 
 		Conductor.recalculateTimings();
 

@@ -154,6 +154,12 @@ class PlayState extends MusicBeatState
 	private var camHUD:FlxCamera;
 	private var camGame:FlxCamera;
 
+	#if (mobile || MOBILE_CONTROLS)
+	// controles de toque (hitboxes e pausa) numa camera propria: sem zoom/rotacao do HUD
+	private var camMobile:FlxCamera;
+	private var mobileControls:MobileControls;
+	#end
+
 	public static var offsetTesting:Bool = false;
 
 	var notesHitArray:Array<Date> = [];
@@ -846,6 +852,17 @@ class PlayState extends MusicBeatState
 		// UI_camera.zoom = 1;
 
 		// cameras = [FlxG.cameras.list[1]];
+
+		#if (mobile || MOBILE_CONTROLS)
+		camMobile = new FlxCamera();
+		camMobile.bgColor.alpha = 0;
+		FlxG.cameras.add(camMobile);
+
+		// colunas das setas do jogador: x inicial = FlxG.width / 2 + 50 (ver generateStaticArrows)
+		mobileControls = new MobileControls(camMobile, FlxG.width / 2 + 50, Note.swagWidth);
+		add(mobileControls);
+		#end
+
 		startingSong = true;
 		
 		if (isStoryMode)
@@ -1879,6 +1896,13 @@ class PlayState extends MusicBeatState
 
 	override function openSubState(SubState:FlxSubState)
 	{
+		#if (mobile || MOBILE_CONTROLS)
+		// esconde as hitboxes e zera os toques enquanto pausa/game over estao abertos
+		MobileInput.clear();
+		if (mobileControls != null)
+			mobileControls.visible = false;
+		#end
+
 		if (paused)
 		{
 			if (FlxG.sound.music != null)
@@ -1899,6 +1923,12 @@ class PlayState extends MusicBeatState
 
 	override function closeSubState()
 	{
+		#if (mobile || MOBILE_CONTROLS)
+		MobileInput.clear();
+		if (mobileControls != null)
+			mobileControls.visible = true;
+		#end
+
 		if (paused)
 		{
 			if (FlxG.sound.music != null && !startingSong)
@@ -2082,7 +2112,7 @@ class PlayState extends MusicBeatState
 		super.update(elapsed);
 
 		scoreTxt.text = Ratings.CalculateRanking(songScore,songScoreDef,nps,accuracy);
-		if (FlxG.keys.justPressed.ENTER && startedCountdown && canPause)
+		if ((FlxG.keys.justPressed.ENTER || MobileInput.pauseJustPressed()) && startedCountdown && canPause)
 		{
 			persistentUpdate = false;
 			persistentDraw = true;

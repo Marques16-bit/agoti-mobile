@@ -73,7 +73,7 @@ class PauseSubState extends MusicBeatSubstate
 		perSongOffset.scrollFactor.set();
 		perSongOffset.setFormat("VCR OSD Mono", 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		
-		#if cpp
+		#if (cpp && !mobile)
 			add(perSongOffset);
 		#end
 
@@ -97,11 +97,33 @@ class PauseSubState extends MusicBeatSubstate
 
 		super.update(elapsed);
 
+		// ---- toque: tocar numa opcao seleciona; tocar na selecionada ativa; arrastar rola ----
+		var touchAccept:Bool = false;
+		var ev = TouchUtil.poll();
+
+		if (ev.steps != 0)
+			changeSelection(ev.steps);
+
+		if (ev.tap)
+		{
+			var row:Int = TouchUtil.rowAt(grpMenuShit, ev.y);
+			if (row >= 0)
+			{
+				if (row == curSelected)
+				{
+					touchAccept = true;
+					TouchUtil.flash(grpMenuShit.members[row]);
+				}
+				else
+					changeSelection(row - curSelected);
+			}
+		}
+
 		var upP = controls.UP_P;
 		var downP = controls.DOWN_P;
 		var leftP = controls.LEFT_P;
 		var rightP = controls.RIGHT_P;
-		var accepted = controls.ACCEPT;
+		var accepted = controls.ACCEPT || touchAccept;
 		var oldOffset:Float = 0;
 		var songPath = 'assets/data/' + PlayState.SONG.song.toLowerCase() + '/';
 
@@ -114,7 +136,7 @@ class PauseSubState extends MusicBeatSubstate
 			changeSelection(1);
 		}
 		
-		#if cpp
+		#if (cpp && !mobile)
 			else if (leftP)
 			{
 				oldOffset = PlayState.songOffset;
