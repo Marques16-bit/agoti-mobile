@@ -87,13 +87,21 @@ jobs:
           echo "Projeto OK."
 
       # ---------------------------------------------------------------
-      # 2) Ferramentas (ordem importa: sdkmanager precisa do Java padrao do
-      #    runner, o Java 11 do Lime/Gradle entra depois)
+      # 2) Ferramentas (ordem importa: sdkmanager precisa do Java 17;
+      #    o Java 11 do Lime/Gradle entra depois)
       # ---------------------------------------------------------------
       - name: Instalar Haxe
         uses: krdlab/setup-haxe@v1
         with:
           haxe-version: ${{ env.HAXE_VERSION }}
+
+      # O sdkmanager novo exige Java 17 (o runner vem com Java 11 e dava erro:
+      # "This tool requires JDK 17 or later"). O Java 11 do Lime entra mais abaixo.
+      - name: Instalar Java 17 (so para o sdkmanager)
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "17"
 
       - name: Instalar Android SDK
         uses: android-actions/setup-android@v3
@@ -101,6 +109,7 @@ jobs:
       - name: Instalar plataformas do Android SDK
         run: |
           set -e
+          java -version
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platform-tools" "platforms;android-${ANDROID_PLATFORM}" "build-tools;29.0.3" "build-tools;28.0.3"
           echo "ANDROID_HOME=$ANDROID_HOME"
