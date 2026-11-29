@@ -23,6 +23,22 @@ on:
         description: "Compressao de PNG COM perda (pngquant) - APK bem menor, pode alterar cores"
         type: boolean
         default: false
+      astc:
+        description: "Comprimir texturas em ASTC 6x6 SO durante este build (menos memoria de video e carregamento mais rapido)"
+        type: boolean
+        default: true
+      astc_quality:
+        description: "Qualidade do ASTC (fast = build mais rapido; medium/thorough = melhor imagem, bem mais lento)"
+        type: choice
+        default: fast
+        options:
+          - fast
+          - medium
+          - thorough
+      astc_remove_png:
+        description: "Apagar os PNGs convertidos do APK (menor, mas SO use depois de testar; sem PNG nao tem plano B)"
+        type: boolean
+        default: false
       publish_release:
         description: "Publicar o APK em Releases (download direto e MUITO mais rapido que o zip dos Artifacts)"
         type: boolean
@@ -220,6 +236,56 @@ jobs:
           find assets -type f -name '*.png' -print0 | xargs -0 -r -P "$(nproc)" -n 4 pngquant --quality=70-95 --speed 3 --skip-if-larger --force --ext .png || true
 
       # ---------------------------------------------------------------
+      # ASTC 6x6 (so neste build; nada e commitado). Cada PNG em .../images/ ganha um .astc
+      # ao lado; o jogo usa o .astc quando a GPU suporta e cai no PNG quando nao.
+      # ---------------------------------------------------------------
+      - name: Preparar o astcenc (compressor ASTC)
+        if: ${{ inputs.astc }}
+        run: |
+          set -e
+          VER=4.8.0
+          mkdir -p "$HOME/astc" && cd "$HOME/astc"
+
+          BIN=""
+          if curl -fsSL -o astc.zip "https://github.com/ARM-software/astc-encoder/releases/download/${VER}/astcenc-${VER}-linux-x64.zip"; then
+            unzip -q -o astc.zip
+            for n in astcenc-avx2 astcenc-sse4.1 astcenc-sse2; do
+              BIN=$(find . -type f -name "$n" | head -n1)
+              [ -n "$BIN" ] && break
+            done
+          fi
+
+          if [ -z "$BIN" ]; then
+            echo "::warning::Download do astcenc falhou; compilando a partir do codigo-fonte (demora ~2 min)"
+            git clone -q --depth 1 --branch "${VER}" https://github.com/ARM-software/astc-encoder.git src
+            mkdir -p src/build && cd src/build
+            cmake .. -DCMAKE_BUILD_TYPE=Release -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON > /dev/null
+            make -j"$(nproc)" > /dev/null
+            for n in astcenc-avx2 astcenc-sse4.1 astcenc-sse2; do
+              BIN=$(find "$HOME/astc/src/build" -type f -name "$n" | head -n1)
+              [ -n "$BIN" ] && break
+            done
+          fi
+
+          [ -n "$BIN" ] || { echo "::error::Nao consegui obter o astcenc"; exit 1; }
+          BIN=$(readlink -f "$BIN")
+          chmod +x "$BIN"
+          "$BIN" -version | head -n 5 || true
+          echo "ASTCENC=$BIN" >> "$GITHUB_ENV"
+
+      - name: Comprimir texturas em ASTC 6x6
+        if: ${{ inputs.astc }}
+        run: |
+          set -e
+          pip install --quiet pillow
+          EXTRA=""
+          if [ "${{ inputs.astc_remove_png }}" = "true" ]; then EXTRA="--remove-png"; fi
+          python3 .github/scripts/astc_compress.py --assets assets --astcenc "$ASTCENC" \
+            --quality "${{ inputs.astc_quality }}" --min-side 64 $EXTRA --report astc-report.txt
+          echo "### Texturas ASTC 6x6 (so neste build)" >> "$GITHUB_STEP_SUMMARY"
+          cat astc-report.txt >> "$GITHUB_STEP_SUMMARY"
+
+      # ---------------------------------------------------------------
       # 5) Build
       # ---------------------------------------------------------------
       - name: Compilar APK
@@ -303,5 +369,6 @@ jobs:
           path: |
             build.log
             shader-report.txt
+            astc-report.txt
             apk-list.txt
           if-no-files-found: ignore
