@@ -1,6 +1,8 @@
 package;
 
+#if newgrounds
 import io.newgrounds.objects.User;
+#end
 import haxe.Exception;
 import openfl.geom.Matrix;
 import openfl.display.BitmapData;

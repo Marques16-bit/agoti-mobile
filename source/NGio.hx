@@ -1,5 +1,7 @@
 package;
 
+// A biblioteca "newgrounds" so e usada no PC (no celular ela esta fora do Project.xml).
+#if newgrounds
 import flixel.FlxG;
 import flixel.util.FlxSignal;
 import flixel.util.FlxTimer;
@@ -198,3 +200,27 @@ class NGio
 		}
 	}
 }
+
+#else
+// Versao SEM a biblioteca "newgrounds" (usada no celular): nao faz nada, so mantem a mesma
+// API para o resto do jogo (Highscore, PlayState, TitleState) continuar compilando.
+class NGio
+{
+	public static var isLoggedIn:Bool = false;
+	public static var scoreboardsLoaded:Bool = false;
+
+	public static var GAME_VER:String = "";
+	public static var GAME_VER_NUMS:String = '';
+	public static var gotOnlineVer:Bool = false;
+
+	public static function noLogin(api:String):Void {}
+
+	public function new(api:String, encKey:String, ?sessionId:String) {}
+
+	inline static public function postScore(score:Int = 0, song:String):Void {}
+
+	inline static public function logEvent(event:String):Void {}
+
+	inline static public function unlockMedal(id:Int):Void {}
+}
+#end

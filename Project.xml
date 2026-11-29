@@ -113,7 +113,8 @@
 
 	<!--In case you want to use the ui package-->
 	<haxelib name="flixel-ui" />
-	<haxelib name="newgrounds"/>
+	<!--A API do Newgrounds so serve no PC (a versao nova da lib ainda quebra o NGio.hx do Kade 1.4.2)-->
+	<haxelib name="newgrounds" unless="mobile"/>
 	<haxelib name="faxe" if='switch'/>
 	<haxelib name="polymod" unless="mobile"/>
 	<haxelib name="discord_rpc" if="windows"/>
