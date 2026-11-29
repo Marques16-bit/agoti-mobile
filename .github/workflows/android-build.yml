@@ -23,13 +23,17 @@ on:
         description: "Compressao de PNG COM perda (pngquant) - APK bem menor, pode alterar cores"
         type: boolean
         default: false
+      publish_release:
+        description: "Publicar o APK em Releases (download direto e MUITO mais rapido que o zip dos Artifacts)"
+        type: boolean
+        default: true
       rebuild_lime:
         description: "Recompilar as libs nativas do Lime para Android (so se o build reclamar de .so/ndll faltando)"
         type: boolean
         default: false
 
 permissions:
-  contents: read
+  contents: write   # necessario so para publicar o APK em "Releases"
 
 concurrency:
   group: android-build-${{ github.ref }}
@@ -264,12 +268,32 @@ jobs:
           echo "### APK gerado" >> "$GITHUB_STEP_SUMMARY"
           ls -la apk | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Enviar APK
+      # APK ja e comprimido: compression-level 0 evita recomprimir (upload e download bem mais rapidos)
+      - name: Enviar APK (Artifacts)
         uses: actions/upload-artifact@v4
         with:
           name: AgotiMobile-APK
           path: apk/*.apk
+          compression-level: 0
           if-no-files-found: error
+
+      # Em Releases o APK baixa direto (sem zip), pelo CDN do GitHub: normalmente bem mais rapido no celular.
+      - name: Publicar APK em Releases
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="apk-${{ github.run_number }}"
+          gh release create "$TAG" apk/*.apk \
+            --target "${{ github.sha }}" \
+            --title "APK #${{ github.run_number }}" \
+            --notes "APK gerado pelo workflow Android Build (run #${{ github.run_number }})." \
+            --prerelease
+          URL="https://github.com/${{ github.repository }}/releases/tag/$TAG"
+          echo "APK em: $URL"
+          echo "### Baixe o APK aqui (download direto)" >> "$GITHUB_STEP_SUMMARY"
+          echo "$URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Enviar logs (sempre)
         if: ${{ always() }}
