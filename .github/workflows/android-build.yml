@@ -162,7 +162,7 @@ jobs:
           install flixel-addons  "$FLIXEL_ADDONS_VERSION"
           install flixel-ui      "$FLIXEL_UI_VERSION"      fallback
           install hscript        "$HSCRIPT_VERSION"        fallback
-          install newgrounds     ""                        fallback
+          # (newgrounds nao e necessaria no Android: esta fora do Project.xml no mobile)
 
           echo "== Bibliotecas instaladas =="
           haxelib list
