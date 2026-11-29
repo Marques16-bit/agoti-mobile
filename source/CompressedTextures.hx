@@ -151,7 +151,8 @@ class CompressedTextures
 		else
 			GL.bindTexture(GL.TEXTURE_2D, glTex);
 
-		GL.compressedTexImage2D(GL.TEXTURE_2D, 0, GL_ASTC_6x6, w, h, 0, data);
+		// Lime 7.9: (target, level, formato, largura, altura, borda, TAMANHO em bytes, dados)
+		GL.compressedTexImage2D(GL.TEXTURE_2D, 0, GL_ASTC_6x6, w, h, 0, dataLen, data);
 		GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, GL.LINEAR);
 		GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, GL.LINEAR);
 		GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, GL.CLAMP_TO_EDGE);
