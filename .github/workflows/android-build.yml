@@ -36,9 +36,9 @@ on:
           - medium
           - thorough
       astc_remove_png:
-        description: "Apagar os PNGs convertidos do APK (menor, mas SO use depois de testar; sem PNG nao tem plano B)"
+        description: "APK SO com ASTC (apaga do APK os PNGs que viraram ASTC). Desligue para o APK levar PNG + ASTC (plano B se a GPU nao suportar ASTC)"
         type: boolean
-        default: false
+        default: true
       publish_release:
         description: "Publicar o APK em Releases (download direto e MUITO mais rapido que o zip dos Artifacts)"
         type: boolean
