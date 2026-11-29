@@ -36,6 +36,8 @@ class FreeplayState extends MusicBeatState
 	private var iconArray:Array<HealthIcon> = [];
 
 	var backBtn:MobileButton;
+	var diffPrevBtn:MobileButton;
+	var diffNextBtn:MobileButton;
 
 	override function create()
 	{
@@ -128,6 +130,12 @@ class FreeplayState extends MusicBeatState
 		{
 			backBtn = new MobileButton(12, FlxG.height - 66, 150, 52, "BACK", 0xFF8A2BE2);
 			add(backBtn);
+
+			// botoes grandes para trocar a dificuldade (EASY / NORMAL / HARD)
+			diffPrevBtn = new MobileButton(FlxG.width * 0.7, 74, 100, 58, "<", 0xFFB06A00, 32);
+			diffNextBtn = new MobileButton(FlxG.width - 112, 74, 100, 58, ">", 0xFFB06A00, 32);
+			add(diffPrevBtn);
+			add(diffNextBtn);
 		}
 
 		// JUST DOIN THIS SHIT FOR TESTING!!!
@@ -201,6 +209,14 @@ class FreeplayState extends MusicBeatState
 			{
 				touchBack = true;
 			}
+			else if (diffPrevBtn != null && diffPrevBtn.tapped(ev))
+			{
+				changeDiff(-1);
+			}
+			else if (diffNextBtn != null && diffNextBtn.tapped(ev))
+			{
+				changeDiff(1);
+			}
 			else if (ev.y <= 66 && ev.x >= FlxG.width * 0.7 - 6)
 			{
 				changeDiff(ev.x < FlxG.width * 0.85 ? -1 : 1);
@@ -247,6 +263,15 @@ class FreeplayState extends MusicBeatState
 		if (accepted)
 		{
 			var poop:String = Highscore.formatSong(songs[curSelected].songName.toLowerCase(), curDifficulty);
+
+			// se essa musica nao tem o chart da dificuldade escolhida (ex.: so existe o NORMAL),
+			// volta para NORMAL em vez de dar crash ao carregar o JSON
+			if (!openfl.Assets.exists(Paths.json(songs[curSelected].songName.toLowerCase() + '/' + poop.toLowerCase())))
+			{
+				curDifficulty = 1;
+				changeDiff();
+				poop = Highscore.formatSong(songs[curSelected].songName.toLowerCase(), curDifficulty);
+			}
 
 			trace(poop);
 

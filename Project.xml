@@ -52,8 +52,11 @@
 	<assets path="assets/preload" rename="assets" exclude="*.mp3" unless="web"/>
 	
 	<!-- <define name="PRELOAD_ALL" /> -->
-	<!--Celular: nao pre-carrega tudo na RAM (musicas/personagens carregam sob demanda)-->
-	<define name="PRELOAD_ALL" unless="web || mobile" />
+	<!--IMPORTANTE: no celular o PRELOAD_ALL precisa ficar LIGADO. Sem ele o Kade usa o LoadingState
+		(feito para web), que tenta carregar libraries "weekN" e "songs" por HTTP e da crash ao
+		entrar numa musica. Com ele ligado so o manifesto das libraries carrega; os sons carregam
+		quando a musica comeca.-->
+	<define name="PRELOAD_ALL" unless="web" />
 	<define name="NO_PRELOAD_ALL" unless="PRELOAD_ALL"/>
 	
 	<section if="PRELOAD_ALL">
@@ -61,7 +64,7 @@
 		<library name="shared"   preload="true" />
 		<library name="tutorial" preload="true" />
 		<library name="agoti"    preload="true" />
-		<library name="sol"    preload="true" />
+		<library name="sol"    preload="true" unless="mobile" />
 		<library name="week6"    preload="true" />
 	</section>
 	
@@ -70,7 +73,7 @@
 		<library name="shared"   preload="false" />
 		<library name="tutorial" preload="false" />
 		<library name="agoti"    preload="false" />
-		<library name="sol"    preload="false" />
+		<library name="sol"    preload="false" unless="mobile" />
 		<library name="week6"    preload="false" />
 	</section>
 	

@@ -90,6 +90,12 @@ class Main extends Sprite
 
 		addChild(game);
 
+		#if mobile
+		// Celular: se o jogo der erro, mostra o erro na tela (e salva em crash.txt) em vez de
+		// fechar sem avisar. Tire um print dessa tela e mande.
+		Lib.current.loaderInfo.uncaughtErrorEvents.addEventListener(openfl.events.UncaughtErrorEvent.UNCAUGHT_ERROR, onCrash);
+		#end
+
 		#if !mobile
 		fpsCounter = new FPS(10, 3, 0xFFFFFF);
 		addChild(fpsCounter);
@@ -101,6 +107,31 @@ class Main extends Sprite
 	var game:FlxGame;
 
 	var fpsCounter:FPS;
+
+	#if mobile
+	static var crashShown:Bool = false;
+
+	function onCrash(e:openfl.events.UncaughtErrorEvent):Void
+	{
+		e.preventDefault();
+		e.stopImmediatePropagation();
+
+		if (crashShown)
+			return;
+		crashShown = true;
+
+		var text:String = "Erro: " + Std.string(e.error) + "\n\n" + haxe.CallStack.toString(haxe.CallStack.exceptionStack());
+		trace(text);
+
+		try
+		{
+			sys.io.File.saveContent(lime.system.System.applicationStorageDirectory + "crash.txt", text);
+		}
+		catch (_:Dynamic) {}
+
+		lime.app.Application.current.window.alert(text, "Erro no jogo - tire um print");
+	}
+	#end
 
 	public function toggleFPS(fpsEnabled:Bool):Void {
 		// no celular o contador de FPS nao existe (fpsCounter == null)

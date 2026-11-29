@@ -4,8 +4,8 @@ Tudo é feito pelo celular, usando só o GitHub.
 
 ## Como compilar o APK
 1. Aba **Actions** → **Android Build (APK)** → **Run workflow**.
-2. Espere terminar. O APK fica em **Artifacts → AgotiMobile-APK** (os logs ficam em **build-logs**).
-3. Se der erro, baixe `build-logs` e mande o `build.log`.
+2. Espere terminar. O APK aparece em **Releases** do repositório (download direto, mais rápido) e também em **Artifacts → AgotiMobile-APK**. Os logs ficam em **build-logs**.
+3. Se der erro no build, baixe `build-logs` e mande o `build.log`. Se o jogo der erro no celular, ele mostra uma tela com o erro (tire um print) e salva `crash.txt`.
 
 ## Como atualizar o projeto com um zip
 1. Envie o `.zip` para a raiz do repositório (**Add file → Upload files**).
