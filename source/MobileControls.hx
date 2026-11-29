@@ -8,16 +8,17 @@ import flixel.text.FlxText;
 import flixel.util.FlxColor;
 
 /**
- * Controles de toque da PlayState. Tudo desenhado por código (MobileHitbox).
+ * Controles de toque da PlayState. Tudo desenhado por codigo.
  *
- * MODO CLÁSSICO: 4 hitboxes visíveis dividindo a tela em colunas (esquerda,
- *   baixo, cima, direita), com opacidade ajustável.
- * MODO MODERNO: sem hitboxes visíveis; as faixas de toque ficam alinhadas com as
- *   setas do jogador (como no FNF oficial do celular). Só acende a coluna ao tocar.
- *
- * Em ambos existe um botão de pausa no canto superior direito.
- *
- * O estado sai em MobileInput, que o Controls.hx lê.
+ * - As colunas (esquerda, baixo, cima, direita) ficam INVISIVEIS; ao tocar, a coluna acende
+ *   (MobileBeam) e o estado vai para MobileInput, que o Controls.hx le.
+ * - CLASSICO: 4 colunas iguais dividindo a tela.
+ * - MODERNO: cada coluna e centralizada na sua seta (layout centralizado do PlayState).
+ * - As zonas sao coladas (sem buracos) e as das pontas se estendem ate a borda da tela:
+ *   tocar em QUALQUER ponto da coluna funciona, nao precisa acertar o meio.
+ * - DESLIZAR o dedo pega as setas do lado: todas as colunas que o dedo atravessa entre
+ *   um frame e outro contam como tocadas (mesmo deslizando rapido).
+ * - Botao de pausa no canto superior direito.
  */
 class MobileControls extends FlxGroup
 {
@@ -26,57 +27,47 @@ class MobileControls extends FlxGroup
 	var cam:FlxCamera;
 	var modern:Bool;
 
-	var laneBoxes:Array<MobileHitbox> = [];
+	var beams:Array<MobileBeam> = [];
 	var pauseBox:MobileHitbox;
 	var pauseLabel:FlxText;
 
-	// geometria usada no teste de toque (coordenadas do jogo)
-	var strumStartX:Float;
-	var laneWidth:Float;
 	var pauseR:{x:Float, y:Float, w:Float, h:Float};
 
+	// fronteiras entre as colunas 0|1, 1|2 e 2|3 (coordenadas do jogo)
+	var edges:Array<Float> = [0, 0, 0];
+
+	// ultima posicao x de cada dedo (para pegar as colunas que ele atravessou)
+	var lastX:Map<Int, Float> = new Map();
+
 	/**
-	 * @param cam         câmera própria dos controles (sem zoom/rotação do HUD)
-	 * @param strumStartX x da primeira seta do jogador
-	 * @param laneWidth   largura de cada coluna de seta (Note.swagWidth)
+	 * @param cam    camera propria dos controles (sem zoom/rotacao do HUD)
+	 * @param modern true = zonas alinhadas com as setas do layout Moderno
 	 */
-	public function new(cam:FlxCamera, strumStartX:Float, laneWidth:Float)
+	public function new(cam:FlxCamera, modern:Bool)
 	{
 		super();
 
 		this.cam = cam;
-		this.strumStartX = strumStartX;
-		this.laneWidth = laneWidth;
-		this.modern = MobileSettings.controlMode == MobileSettings.MODE_MODERN;
+		this.modern = modern;
 
-		var a:Float = MobileSettings.hitboxAlpha;
+		var peak:Float = MobileSettings.hitboxAlpha;
+		var brightBottom:Bool = FlxG.save.data.downscroll == true; // brilho do lado das setas
 
-		// ---- colunas das setas ----
 		for (i in 0...4)
 		{
-			var box:MobileHitbox;
+			var z = MobileSettings.laneZone(i, modern);
 
-			if (modern)
-			{
-				// invisível em repouso; só acende um pouco ao tocar
-				box = new MobileHitbox(strumStartX + i * laneWidth, 0, Std.int(laneWidth), FlxG.height, LANE_COLORS[i], 18, true);
-				box.baseAlpha = 0;
-				box.downBoost = 0.28;
-			}
-			else
-			{
-				var w:Int = Std.int(FlxG.width / 4);
-				box = new MobileHitbox(i * w, 0, w, FlxG.height, LANE_COLORS[i], 30, true);
-				box.baseAlpha = a;
-				box.downBoost = 0.35;
-			}
+			var beam:MobileBeam = new MobileBeam(z.x, 0, Std.int(z.w), FlxG.height, LANE_COLORS[i], brightBottom);
+			beam.peak = peak;
+			beam.cameras = [cam];
+			beams.push(beam);
+			add(beam);
 
-			box.cameras = [cam];
-			laneBoxes.push(box);
-			add(box);
+			if (i > 0)
+				edges[i - 1] = z.x;
 		}
 
-		// ---- botão de pausa (canto superior direito) ----
+		// ---- botao de pausa (canto superior direito) ----
 		pauseR = {
 			x: FlxG.width - 88,
 			y: 12,
@@ -107,54 +98,52 @@ class MobileControls extends FlxGroup
 		for (p in TouchUtil.pointers())
 		{
 			if (!(p.pressed || p.justPressed))
+			{
+				lastX.remove(p.id);
 				continue;
+			}
 
-			// pausa: só conta no primeiro frame do toque
+			// pausa: so conta no primeiro frame do toque
 			if (inRect(p.x, p.y, pauseR, 16))
 			{
 				if (p.justPressed)
 					pauseNow = true;
+				lastX.remove(p.id);
 				continue;
 			}
 
-			var lane:Int = laneAt(p.x);
-			if (lane >= 0)
-				cur[lane] = true;
+			// colunas que o dedo atravessou desde o frame anterior (deslizar pega as vizinhas)
+			var prevX:Float = (p.justPressed || !lastX.exists(p.id)) ? p.x : lastX.get(p.id);
+			lastX.set(p.id, p.x);
+
+			var a:Int = laneAt(prevX);
+			var b:Int = laneAt(p.x);
+			var lo:Int = a < b ? a : b;
+			var hi:Int = a < b ? b : a;
+			for (l in lo...(hi + 1))
+				cur[l] = true;
 		}
 
 		for (i in 0...4)
 		{
 			MobileInput.set(i, cur[i]);
-			laneBoxes[i].setDown(cur[i]);
+			beams[i].setDown(cur[i]);
 		}
 
 		MobileInput.setPause(pauseNow);
 		pauseBox.setDown(pauseNow);
 	}
 
-	/** Qual coluna (0..3) está nessa posição x? -1 = nenhuma. */
+	/** Coluna (0..3) numa posicao x; fora da tela cai na coluna da ponta. */
 	function laneAt(x:Float):Int
 	{
-		var lane:Int;
-
-		if (modern)
-		{
-			// só vale perto das setas do jogador (com meia coluna de folga)
-			if (x < strumStartX - laneWidth * 0.5 || x >= strumStartX + laneWidth * 4.5)
-				return -1;
-			lane = Math.floor((x - strumStartX) / laneWidth);
-		}
-		else
-		{
-			lane = Math.floor(x / (FlxG.width / 4));
-		}
-
-		// arredonda para dentro (toques nas faixas pretas laterais da tela contam na coluna da ponta)
-		if (lane < 0)
-			lane = 0;
-		if (lane > 3)
-			lane = 3;
-		return lane;
+		if (x < edges[0])
+			return 0;
+		if (x < edges[1])
+			return 1;
+		if (x < edges[2])
+			return 2;
+		return 3;
 	}
 
 	inline function inRect(x:Float, y:Float, r:{x:Float, y:Float, w:Float, h:Float}, pad:Float):Bool

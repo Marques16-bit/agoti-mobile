@@ -107,7 +107,12 @@ class Paths
 
 	inline static public function image(key:String, ?library:String)
 	{
-		return getPath('images/$key.png', IMAGE, library);
+		var path:String = getPath('images/$key.png', IMAGE, library);
+
+		// celular: se houver a versao ASTC (gerada no build), deixa a textura comprimida pronta no cache
+		CompressedTextures.prepare(path);
+
+		return path;
 	}
 
 	inline static public function font(key:String)

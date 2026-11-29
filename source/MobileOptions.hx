@@ -14,7 +14,9 @@ class MobileOptions
 	{
 		return [
 			new MobileControlModeOption("Classic = visible hitboxes on screen. Modern = tap the arrow columns directly (like the official mobile FNF)."),
-			new MobileHitboxOpacityOption("Hitbox opacity (tap to cycle). Only affects Classic mode.")
+			new MobileHitboxOpacityOption("How bright the column lights up when you touch it (tap to cycle)."),
+			new MobileModernScrollOption("Modern layout: notes scroll down (like the official mobile FNF) or up."),
+			new MobileTexturesOption("ASTC = compressed textures (needs the APK built with ASTC). PNG = normal. Takes effect on the next screen you open.")
 		];
 	}
 }
@@ -61,5 +63,47 @@ class MobileHitboxOpacityOption extends Option
 	{
 		var i:Int = MobileSettings.nearestIndex(MobileSettings.ALPHA_PRESETS, MobileSettings.hitboxAlpha);
 		return "Hitbox Opacity " + MobileSettings.ALPHA_NAMES[i];
+	}
+}
+
+class MobileModernScrollOption extends Option
+{
+	public function new(desc:String)
+	{
+		super();
+		description = desc;
+	}
+
+	public override function press():Bool
+	{
+		MobileSettings.modernDownscroll = !MobileSettings.modernDownscroll;
+		display = updateDisplay();
+		return true;
+	}
+
+	private override function updateDisplay():String
+	{
+		return MobileSettings.modernDownscroll ? "Modern Scroll Down" : "Modern Scroll Up";
+	}
+}
+
+class MobileTexturesOption extends Option
+{
+	public function new(desc:String)
+	{
+		super();
+		description = desc;
+	}
+
+	public override function press():Bool
+	{
+		MobileSettings.astcEnabled = !MobileSettings.astcEnabled;
+		display = updateDisplay();
+		return true;
+	}
+
+	private override function updateDisplay():String
+	{
+		return MobileSettings.astcEnabled ? "Textures ASTC" : "Textures PNG";
 	}
 }

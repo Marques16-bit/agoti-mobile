@@ -90,6 +90,12 @@ class Main extends Sprite
 
 		addChild(game);
 
+		TouchUtil.init();
+
+		#if mobile
+		CompressedTextures.init();
+		#end
+
 		#if mobile
 		// Celular: se o jogo der erro, mostra o erro na tela (e salva em crash.txt) em vez de
 		// fechar sem avisar. Tire um print dessa tela e mande.

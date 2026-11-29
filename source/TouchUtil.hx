@@ -8,6 +8,8 @@ import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.math.FlxPoint;
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
+import openfl.Lib;
+import openfl.events.TouchEvent;
 #if FLX_TOUCH
 import flixel.input.touch.FlxTouch;
 #end
@@ -15,6 +17,7 @@ import flixel.input.touch.FlxTouch;
 /** Um ponteiro (dedo ou mouse) em coordenadas de tela do jogo. */
 typedef TouchPointer =
 {
+	var id:Int; // id do dedo (-1 = mouse)
 	var x:Float;
 	var y:Float;
 	var justPressed:Bool;
@@ -40,6 +43,45 @@ class TouchUtil
 {
 	static var _tmp:FlxPoint = FlxPoint.get();
 
+	// ultima posicao BRUTA (coordenadas do palco, em pixels da janela) de cada dedo
+	static var _raw:Map<Int, {x:Float, y:Float}> = new Map();
+	static var _inited:Bool = false;
+
+	/**
+	 * Chame uma vez ao iniciar (Main). Escuta os toques direto no palco para converter a
+	 * posicao em coordenadas do JOGO usando exatamente o mesmo offset/escala com que o
+	 * Flixel desenha a tela (modo de escala com faixas pretas). Assim a area de toque
+	 * sempre coincide com o que aparece na tela.
+	 */
+	public static function init():Void
+	{
+		if (_inited)
+			return;
+		_inited = true;
+
+		var stage = Lib.current.stage;
+		stage.addEventListener(TouchEvent.TOUCH_BEGIN, onRawTouch);
+		stage.addEventListener(TouchEvent.TOUCH_MOVE, onRawTouch);
+		stage.addEventListener(TouchEvent.TOUCH_END, onRawTouch);
+	}
+
+	static function onRawTouch(e:TouchEvent):Void
+	{
+		_raw.set(e.touchPointID, {x: e.stageX, y: e.stageY});
+	}
+
+	/** pixels do palco -> pixels do jogo (0..FlxG.width) */
+	public static inline function toGameX(stageX:Float):Float
+	{
+		return (stageX - FlxG.scaleMode.offset.x) / FlxG.scaleMode.scale.x;
+	}
+
+	/** pixels do palco -> pixels do jogo (0..FlxG.height) */
+	public static inline function toGameY(stageY:Float):Float
+	{
+		return (stageY - FlxG.scaleMode.offset.y) / FlxG.scaleMode.scale.y;
+	}
+
 	// estado do arrasto/tap (um único dedo "principal")
 	static var _tracking:Bool = false;
 	static var _moved:Bool = false;
@@ -57,9 +99,19 @@ class TouchUtil
 		{
 			for (t in FlxG.touches.list)
 			{
+				var gx:Float = t.screenX;
+				var gy:Float = t.screenY;
+				var raw = _raw.get(t.touchPointID);
+				if (raw != null)
+				{
+					gx = toGameX(raw.x);
+					gy = toGameY(raw.y);
+				}
+
 				list.push({
-					x: t.screenX,
-					y: t.screenY,
+					id: t.touchPointID,
+					x: gx,
+					y: gy,
 					justPressed: t.justPressed,
 					pressed: t.pressed,
 					justReleased: t.justReleased
@@ -72,8 +124,9 @@ class TouchUtil
 		if (FlxG.mouse != null && (FlxG.mouse.pressed || FlxG.mouse.justPressed || FlxG.mouse.justReleased))
 		{
 			list.push({
-				x: FlxG.mouse.screenX,
-				y: FlxG.mouse.screenY,
+				id: -1,
+				x: toGameX(Lib.current.stage.mouseX),
+				y: toGameY(Lib.current.stage.mouseY),
 				justPressed: FlxG.mouse.justPressed,
 				pressed: FlxG.mouse.pressed,
 				justReleased: FlxG.mouse.justReleased

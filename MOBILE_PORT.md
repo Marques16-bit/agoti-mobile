@@ -20,16 +20,39 @@ Tudo é feito pelo celular, usando só o GitHub.
 |---|---|
 | `MobileSettings.hx` | Opções do menu **Mobile Settings** (salvas no `FlxG.save`) |
 | `MobileOptions.hx` | As opções que aparecem no menu (usa a classe `Option` do Kade) |
-| `MobileControls.hx` | Hitboxes da PlayState: modo **Classic** (colunas visíveis) e **Modern** (toque direto nas colunas das setas) |
-| `MobileHitbox.hx` | Hitbox/botão desenhado 100% por código (sem assets) |
+| `MobileControls.hx` | Colunas de toque da PlayState (invisíveis; acendem ao tocar). Modo **Classic** e **Modern** |
+| `MobileBeam.hx` | Visual da coluna: "feixe de luz" desenhado por código (sem assets) |
+| `MobileHitbox.hx` | Botão desenhado por código (Voltar, Pausa) |
+| `CompressedTextures.hx` | Carrega texturas **ASTC 6x6** na GPU (só no celular) |
 | `MobileInput.hx` | Estado das hitboxes lido pelo `Controls.hx` |
 | `MobileButton.hx`, `TouchUtil.hx` | Botão de toque e utilitários de toque (tap, arrastar, quique) |
 
+### Controles
+- As colunas ficam **invisíveis**; ao tocar, a coluna acende (feixe de luz, forte perto das setas).
+- **Deslizar o dedo** pega as setas do lado (mesmo deslizando rápido): todas as colunas atravessadas contam.
+- As zonas de toque são coladas (sem buracos) e **tocar em qualquer ponto da coluna funciona**.
+  A posição do toque é convertida com o mesmo offset/escala que o Flixel usa para desenhar a tela
+  (`TouchUtil.init()`), então a área de toque sempre coincide com o que aparece.
+- **Classic**: 4 colunas iguais na tela, layout normal do Kade.
+- **Modern**: setas do jogador **centralizadas** e mais espaçadas, rolagem para baixo, setas do oponente
+  pequenas no canto superior esquerdo (as notas dele ficam fora da tela). Cada coluna de toque é centrada na sua seta.
+
 ### Mobile Settings (Options → Mobile Settings)
 - **Controls Classic / Modern** – estilo dos controles.
-- **Hitbox Opacity** – Low / Medium / High / Max (vale para o modo Classic).
+- **Hitbox Opacity** – Low / Medium / High / Max (brilho da coluna ao tocar).
+- **Modern Scroll Down / Up** – rolagem no layout Moderno (a opção de downscroll normal é devolvida ao sair da música).
+- **Textures ASTC / PNG** – usa texturas ASTC (se o APK tiver) ou PNG. Vale a partir da próxima tela.
 
 O mod não tem dodge nem shaders, então não existem opções para isso.
+
+## Texturas ASTC 6x6
+No build (workflow **Android Build**, opção `astc`), cada PNG de uma pasta `images/` com pelo menos 64 px
+vira um `.astc` ao lado dele. O jogo carrega o `.astc` direto na GPU (`CompressedTextures.hx`) e usa o PNG
+se a GPU não aceitar ASTC ou se algo falhar. Os dados são pré-multiplicados pelo alpha.
+- O ganho principal é **memória de vídeo** (um atlas 4096×4096 cai de ~64 MB para ~7,5 MB) e carregamento mais rápido.
+  O **APK pode até crescer** enquanto os PNGs forem mantidos; `astc_remove_png` apaga os PNGs convertidos (teste antes).
+- Bloco fixo **6x6**. ETC2 fica para depois (o carregador será estendido para escolher o formato).
+- Se aparecer textura preta/errada: rode o build com `astc` desligado (ou use *Textures PNG* no menu).
 
 ## Build-only (nada disso é commitado)
 - `.github/scripts/convert_shaders.py` converte `.frag`/`.vert` de PC para GLSL ES. Se não houver nenhum, não faz nada.
@@ -38,6 +61,3 @@ O mod não tem dodge nem shaders, então não existem opções para isso.
 ## Testar controles de toque no PC
 Compile com `-DMOBILE_CONTROLS` para ver as hitboxes usando o mouse.
 
-## Limitação conhecida: ASTC / ETC2
-Texturas ASTC/ETC2 de verdade exigem um carregador próprio no jogo (o Flixel/OpenFL carrega PNG
-como bitmap normal). Isso **ainda não está implementado**; hoje o build só otimiza os PNGs.

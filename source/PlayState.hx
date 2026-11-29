@@ -160,6 +160,10 @@ class PlayState extends MusicBeatState
 	// controles de toque (hitboxes e pausa) numa camera propria: sem zoom/rotacao do HUD
 	private var camMobile:FlxCamera;
 	private var mobileControls:MobileControls;
+
+	// layout Moderno: setas centralizadas, rolagem para baixo e oponente pequeno/escondido
+	private var modernLayout:Bool = false;
+	private var savedDownscroll:Bool = false;
 	#end
 
 	public static var offsetTesting:Bool = false;
@@ -437,6 +441,13 @@ class PlayState extends MusicBeatState
 
 	override public function create()
 	{
+		#if (mobile || MOBILE_CONTROLS)
+		// Layout Moderno: liga a rolagem para baixo SO durante a musica (devolvida no destroy)
+		modernLayout = MobileSettings.controlMode == MobileSettings.MODE_MODERN;
+		savedDownscroll = FlxG.save.data.downscroll == true;
+		if (modernLayout && MobileSettings.modernDownscroll)
+			FlxG.save.data.downscroll = true;
+		#end
 
 		sshake = false;
 
@@ -860,8 +871,7 @@ class PlayState extends MusicBeatState
 		camMobile.bgColor.alpha = 0;
 		FlxG.cameras.add(camMobile);
 
-		// colunas das setas do jogador: x inicial = FlxG.width / 2 + 50 (ver generateStaticArrows)
-		mobileControls = new MobileControls(camMobile, FlxG.width / 2 + 50, Note.swagWidth);
+		mobileControls = new MobileControls(camMobile, modernLayout);
 		add(mobileControls);
 		#end
 
@@ -1759,6 +1769,11 @@ class PlayState extends MusicBeatState
 					{
 						sustainNote.x += FlxG.width / 2; // general offset
 					}
+
+					#if (mobile || MOBILE_CONTROLS)
+					if (modernLayout)
+						modernizeNote(sustainNote, daNoteData);
+					#end
 				}
 
 				swagNote.mustPress = gottaHitNote;
@@ -1770,6 +1785,11 @@ class PlayState extends MusicBeatState
 				else
 				{
 				}
+
+				#if (mobile || MOBILE_CONTROLS)
+				if (modernLayout)
+					modernizeNote(swagNote, daNoteData);
+				#end
 			}
 			daBeats += 1;
 		}
@@ -1869,6 +1889,17 @@ class PlayState extends MusicBeatState
 			babyArrow.updateHitbox();
 			babyArrow.scrollFactor.set();
 
+			#if (mobile || MOBILE_CONTROLS)
+			if (modernLayout && player == 0)
+			{
+				// oponente: setinhas no canto superior esquerdo (so de enfeite; as notas dele ficam fora da tela)
+				babyArrow.setGraphicSize(Std.int(babyArrow.width * 0.4));
+				babyArrow.updateHitbox();
+				babyArrow.x = 14 + (babyArrow.width + 6) * i - 50; // (+50 logo abaixo)
+				babyArrow.y = 96;
+			}
+			#end
+
 			if (!isStoryMode)
 			{
 				babyArrow.y -= 10;
@@ -1887,9 +1918,36 @@ class PlayState extends MusicBeatState
 			babyArrow.x += 50;
 			babyArrow.x += ((FlxG.width / 2) * player);
 
+			#if (mobile || MOBILE_CONTROLS)
+			if (modernLayout && player == 1)
+				babyArrow.x += MobileSettings.modernShiftX(i);
+			#end
+
 			strumLineNotes.add(babyArrow);
 		}
 	}
+
+	#if (mobile || MOBILE_CONTROLS)
+	/** Layout Moderno: nota do jogador vai para a lane centralizada; a do oponente sai da tela. */
+	function modernizeNote(n:Note, lane:Int):Void
+	{
+		if (n.mustPress)
+			n.x += MobileSettings.modernShiftX(lane);
+		else
+			n.x -= 6000;
+	}
+
+	override function destroy()
+	{
+		// devolve a opcao de downscroll do jogador (o layout Moderno a liga so durante a musica)
+		if (modernLayout)
+		{
+			FlxG.save.data.downscroll = savedDownscroll;
+			FlxG.save.flush();
+		}
+		super.destroy();
+	}
+	#end
 
 	function tweenCamIn():Void
 	{
