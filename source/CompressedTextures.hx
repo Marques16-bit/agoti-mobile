@@ -19,7 +19,9 @@ import openfl.display3D.Context3DTextureFormat;
  *   3. registra a textura no cache do Flixel com o MESMO nome do PNG, entao o resto do
  *      jogo (FlxSprite, atlas Sparrow...) usa a textura comprimida sem saber de nada.
  *
- * Se qualquer coisa falhar (GPU sem ASTC, arquivo ruim, erro de GL), cai no PNG normal.
+ * Se qualquer coisa falhar (GPU sem ASTC, arquivo ruim, erro de GL), cai no PNG normal --
+ * exceto quando o APK foi gerado SO com ASTC (PNGs removidos no build): ai nao ha PNG para
+ * cair, a opcao "Textures" do menu e ignorada e, se a GPU nao suportar, aparece um aviso.
  * Perdeu o contexto de GL (app foi para segundo plano)? As texturas sao recarregadas.
  *
  * Os dados no .astc sao PRE-MULTIPLICADOS pelo alpha (como o OpenFL espera).
@@ -72,7 +74,7 @@ class CompressedTextures
 	 */
 	public static function prepare(path:String):Void
 	{
-		if (FlxG.save == null || FlxG.save.data == null || !MobileSettings.astcEnabled)
+		if (FlxG.save == null || FlxG.save.data == null)
 			return;
 		if (path == null || !StringTools.endsWith(path, ".png"))
 			return;
@@ -81,10 +83,21 @@ class CompressedTextures
 
 		var astcId:String = path.substr(0, path.length - 4) + ".astc";
 		if (!lime.utils.Assets.exists(astcId))
-			return; // esse PNG nao foi convertido (pequeno, fora de /images/...)
+			return; // esse PNG nao foi convertido (pequeno, fora de /images/...): usa o PNG normal
+
+		// APK "so ASTC": o PNG foi removido no build, entao NAO ha plano B e a opcao do menu e ignorada
+		var astcOnly:Bool = !lime.utils.Assets.exists(path);
+
+		if (!astcOnly && !MobileSettings.astcEnabled)
+			return;
 
 		if (!isSupported())
+		{
+			if (astcOnly)
+				warnNoAstc();
 			return;
+		}
+
 		if (FlxG.bitmap.checkCache(path))
 			return; // ja esta no cache
 
@@ -94,6 +107,7 @@ class CompressedTextures
 			if (bd == null)
 			{
 				failed.set(path, true);
+				trace("ASTC: arquivo invalido: " + astcId + (astcOnly ? " (APK so com ASTC: a imagem vai faltar)" : ""));
 				return;
 			}
 			FlxG.bitmap.add(bd, false, path);
@@ -104,6 +118,25 @@ class CompressedTextures
 			failed.set(path, true);
 			trace("ASTC falhou em " + path + ": " + e);
 		}
+	}
+
+	static var warned:Bool = false;
+
+	/** APK so com ASTC numa GPU que nao aceita ASTC: avisa uma vez, claramente. */
+	static function warnNoAstc():Void
+	{
+		if (warned)
+			return;
+		warned = true;
+
+		var msg:String = "Este APK foi gerado SO com texturas ASTC, mas a GPU deste celular nao suporta ASTC.\n\n"
+			+ "Gere o APK de novo com a opcao 'astc_remove_png' DESLIGADA (o APK leva os PNGs junto).";
+		trace(msg);
+		try
+		{
+			lime.app.Application.current.window.alert(msg, "Texturas ASTC nao suportadas");
+		}
+		catch (e:Dynamic) {}
 	}
 
 	/** Le o .astc e cria um BitmapData cuja textura ja esta na GPU, comprimida. */

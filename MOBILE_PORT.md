@@ -41,18 +41,20 @@ Tudo é feito pelo celular, usando só o GitHub.
 - **Controls Classic / Modern** – estilo dos controles.
 - **Hitbox Opacity** – Low / Medium / High / Max (brilho da coluna ao tocar).
 - **Modern Scroll Down / Up** – rolagem no layout Moderno (a opção de downscroll normal é devolvida ao sair da música).
-- **Textures ASTC / PNG** – usa texturas ASTC (se o APK tiver) ou PNG. Vale a partir da próxima tela.
+- **Textures ASTC / PNG** – só faz efeito se o APK ainda tiver os PNGs (APK só-ASTC ignora a opção). Vale a partir da próxima tela.
 
 O mod não tem dodge nem shaders, então não existem opções para isso.
 
 ## Texturas ASTC 6x6
 No build (workflow **Android Build**, opção `astc`), cada PNG de uma pasta `images/` com pelo menos 64 px
-vira um `.astc` ao lado dele. O jogo carrega o `.astc` direto na GPU (`CompressedTextures.hx`) e usa o PNG
-se a GPU não aceitar ASTC ou se algo falhar. Os dados são pré-multiplicados pelo alpha.
-- O ganho principal é **memória de vídeo** (um atlas 4096×4096 cai de ~64 MB para ~7,5 MB) e carregamento mais rápido.
-  O **APK pode até crescer** enquanto os PNGs forem mantidos; `astc_remove_png` apaga os PNGs convertidos (teste antes).
+vira um `.astc` e, por padrão (`astc_remove_png` ligado), **o PNG é removido do APK: o APK sai só com ASTC**
+(imagens pequenas ou fora de `images/` continuam em PNG). O jogo carrega o `.astc` direto na GPU
+(`CompressedTextures.hx`). Os dados são pré-multiplicados pelo alpha.
+- Ganho: **memória de vídeo** (um atlas 4096×4096 cai de ~64 MB para ~7,5 MB) e carregamento mais rápido.
+- Sem PNG não há plano B: se a GPU não suportar ASTC, aparece um aviso. Para ter plano B, rode o build com
+  `astc_remove_png` **desligado** (o APK leva PNG + ASTC e a opção *Textures PNG* do menu passa a valer).
 - Bloco fixo **6x6**. ETC2 fica para depois (o carregador será estendido para escolher o formato).
-- Se aparecer textura preta/errada: rode o build com `astc` desligado (ou use *Textures PNG* no menu).
+- Textura preta/errada? Rode o build com `astc` desligado.
 
 ## Build-only (nada disso é commitado)
 - `.github/scripts/convert_shaders.py` converte `.frag`/`.vert` de PC para GLSL ES. Se não houver nenhum, não faz nada.

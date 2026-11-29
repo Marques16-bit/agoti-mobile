@@ -139,7 +139,7 @@ def main():
     summary = [
         "ASTC %s | convertidas: %d | puladas (pequenas): %d | erros: %d" % (BLOCK, stats["ok"], stats["pequena"], stats["erro"]),
         "PNG convertidos: %.1f MB -> ASTC: %.1f MB%s" % (mb(total_png), mb(total_astc), " (PNGs originais removidos)" if args.remove_png else " (PNGs originais mantidos)"),
-        "Obs.: o ganho principal do ASTC e MEMORIA de video e tempo de carregamento; o APK pode ate crescer se os PNGs forem mantidos.",
+        "Obs.: o ganho principal do ASTC e MEMORIA de video e tempo de carregamento." + ("" if args.remove_png else " Os PNGs foram mantidos: o APK leva PNG + ASTC."),
     ]
     text = "\n".join(summary + lines) + "\n"
     print(text)

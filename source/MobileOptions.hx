@@ -16,7 +16,7 @@ class MobileOptions
 			new MobileControlModeOption("Classic = visible hitboxes on screen. Modern = tap the arrow columns directly (like the official mobile FNF)."),
 			new MobileHitboxOpacityOption("How bright the column lights up when you touch it (tap to cycle)."),
 			new MobileModernScrollOption("Modern layout: notes scroll down (like the official mobile FNF) or up."),
-			new MobileTexturesOption("ASTC = compressed textures (needs the APK built with ASTC). PNG = normal. Takes effect on the next screen you open.")
+			new MobileTexturesOption("ASTC = compressed textures. PNG = normal (only works if the APK still has PNG files; an ASTC-only APK ignores this). Takes effect on the next screen.")
 		];
 	}
 }
