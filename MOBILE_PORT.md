@@ -22,6 +22,8 @@ Tudo é feito pelo celular, usando só o GitHub.
 | `MobileOptions.hx` | As opções que aparecem no menu (usa a classe `Option` do Kade) |
 | `MobileControls.hx` | Colunas de toque da PlayState (invisíveis; acendem ao tocar). Modo **Classic** e **Modern** |
 | `MobileBeam.hx` | Visual da coluna: "feixe de luz" desenhado por código (sem assets) |
+| `MobileTestState.hx`, `MobileArrow.hx` | Tela **Test Controls** (colunas, setas e notas de teste, tudo por código) |
+| `AssetCase.hx` | Acha assets ignorando maiúsculas/minúsculas (o Android diferencia, o Windows não) |
 | `MobileHitbox.hx` | Botão desenhado por código (Voltar, Pausa) |
 | `CompressedTextures.hx` | Carrega texturas **ASTC 6x6** na GPU (só no celular) |
 | `MobileInput.hx` | Estado das hitboxes lido pelo `Controls.hx` |
@@ -30,7 +32,8 @@ Tudo é feito pelo celular, usando só o GitHub.
 ### Controles
 - As colunas ficam **invisíveis**; ao tocar, a coluna acende (feixe de luz, forte perto das setas).
 - **Deslizar o dedo** pega as setas do lado (mesmo deslizando rápido): todas as colunas atravessadas contam.
-- As zonas de toque são coladas (sem buracos) e **tocar em qualquer ponto da coluna funciona**.
+- As zonas de toque preenchem a **tela do jogo** (1280×720) e **tocar em qualquer ponto da coluna funciona**.
+  Toques nas faixas pretas laterais do celular (fora da tela do jogo) são **ignorados**.
   A posição do toque é convertida com o mesmo offset/escala que o Flixel usa para desenhar a tela
   (`TouchUtil.init()`), então a área de toque sempre coincide com o que aparece.
 - **Classic**: 4 colunas iguais na tela, layout normal do Kade.
@@ -41,15 +44,23 @@ Tudo é feito pelo celular, usando só o GitHub.
 - **Controls Classic / Modern** – estilo dos controles.
 - **Hitbox Opacity** – Low / Medium / High / Max (brilho da coluna ao tocar).
 - **Modern Scroll Down / Up** – rolagem no layout Moderno (a opção de downscroll normal é devolvida ao sair da música).
+- **Test Controls** – abre a tela de teste: mostra a moldura da tela do jogo, as setas e notas de teste; botões
+  CLASSIC / MODERN trocam o layout na hora; deslize o dedo por várias colunas para testar. Sair: botão **II** ou Voltar.
 - **Textures ASTC / PNG** – só faz efeito se o APK ainda tiver os PNGs (APK só-ASTC ignora a opção). Vale a partir da próxima tela.
 
 O mod não tem dodge nem shaders, então não existem opções para isso.
+
+## Músicas / nomes de arquivos
+No Android maiúsculas e minúsculas importam. O `AssetCase` resolve o ID real do asset quando só a caixa difere
+(ex.: pasta `Agoti` vs `agoti`). Se a música realmente não existir, aparece uma tela de erro com o caminho exato.
 
 ## Texturas ASTC 6x6
 No build (workflow **Android Build**, opção `astc`), cada PNG de uma pasta `images/` com pelo menos 64 px
 vira um `.astc` e, por padrão (`astc_remove_png` ligado), **o PNG é removido do APK: o APK sai só com ASTC**
 (imagens pequenas ou fora de `images/` continuam em PNG). O jogo carrega o `.astc` direto na GPU
-(`CompressedTextures.hx`). Os dados são pré-multiplicados pelo alpha.
+(`CompressedTextures.hx`). Os dados são pré-multiplicados pelo alpha. A detecção não depende só da lista de
+extensões: se ela não mostrar ASTC, o jogo faz um teste real de envio; num APK só-ASTC ele **tenta subir a textura
+mesmo assim** e só avisa se a GPU realmente recusar.
 - Ganho: **memória de vídeo** (um atlas 4096×4096 cai de ~64 MB para ~7,5 MB) e carregamento mais rápido.
 - Sem PNG não há plano B: se a GPU não suportar ASTC, aparece um aviso. Para ter plano B, rode o build com
   `astc_remove_png` **desligado** (o APK leva PNG + ASTC e a opção *Textures PNG* do menu passa a valer).

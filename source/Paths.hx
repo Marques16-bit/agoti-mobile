@@ -23,21 +23,24 @@ class Paths
 
 		if (currentLevel != null)
 		{
-			var levelPath = getLibraryPathForce(file, currentLevel);
+			var levelPath = AssetCase.fix(getLibraryPathForce(file, currentLevel));
 			if (OpenFlAssets.exists(levelPath, type))
 				return levelPath;
 
-			levelPath = getLibraryPathForce(file, "shared");
+			levelPath = AssetCase.fix(getLibraryPathForce(file, "shared"));
 			if (OpenFlAssets.exists(levelPath, type))
 				return levelPath;
 		}
 
-		return getPreloadPath(file);
+		return AssetCase.fix(getPreloadPath(file));
 	}
 
 	static public function getLibraryPath(file:String, library = "preload")
 	{
-		return if (library == "preload" || library == "default") getPreloadPath(file); else getLibraryPathForce(file, library);
+		var path:String = if (library == "preload" || library == "default") getPreloadPath(file) else getLibraryPathForce(file, library);
+
+		// AssetCase.fix: no Android maiusculas/minusculas importam (no Windows nao)
+		return AssetCase.fix(path);
 	}
 
 	inline static function getLibraryPathForce(file:String, library:String)
@@ -97,12 +100,12 @@ class Paths
 
 	inline static public function voices(song:String)
 	{
-		return 'songs:assets/songs/${song.toLowerCase()}/Voices.$SOUND_EXT';
+		return AssetCase.fix('songs:assets/songs/${song.toLowerCase()}/Voices.$SOUND_EXT');
 	}
 
 	inline static public function inst(song:String)
 	{
-		return 'songs:assets/songs/${song.toLowerCase()}/Inst.$SOUND_EXT';
+		return AssetCase.fix('songs:assets/songs/${song.toLowerCase()}/Inst.$SOUND_EXT');
 	}
 
 	inline static public function image(key:String, ?library:String)

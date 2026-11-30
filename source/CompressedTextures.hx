@@ -14,15 +14,18 @@ import openfl.display3D.Context3DTextureFormat;
  * No BUILD (GitHub Actions) cada PNG de assets/.../images/ vira um .astc ao lado dele
  * (script .github/scripts/astc_compress.py). Aqui, quando o jogo pede uma imagem
  * (Paths.image), este codigo:
- *   1. ve se existe o .astc e se a GPU aceita ASTC;
+ *   1. ve se existe o .astc;
  *   2. manda os blocos comprimidos direto para a GPU (glCompressedTexImage2D);
  *   3. registra a textura no cache do Flixel com o MESMO nome do PNG, entao o resto do
  *      jogo (FlxSprite, atlas Sparrow...) usa a textura comprimida sem saber de nada.
  *
- * Se qualquer coisa falhar (GPU sem ASTC, arquivo ruim, erro de GL), cai no PNG normal --
- * exceto quando o APK foi gerado SO com ASTC (PNGs removidos no build): ai nao ha PNG para
- * cair, a opcao "Textures" do menu e ignorada e, se a GPU nao suportar, aparece um aviso.
- * Perdeu o contexto de GL (app foi para segundo plano)? As texturas sao recarregadas.
+ * DETECCAO: nao confiamos so na lista de extensoes (no Lime ela pode vir com outros nomes).
+ * Se a lista nao mostrar ASTC, fazemos um TESTE de verdade: subimos um bloco 6x6 e vemos se a
+ * GPU reclama. Num APK "so ASTC" (PNGs removidos no build) a gente simplesmente TENTA subir a
+ * textura, mesmo que a deteccao diga "nao"; o aviso so aparece se o envio falhar de verdade.
+ *
+ * Com PNG de reserva no APK: se o ASTC nao funcionar, usa o PNG. Se a GPU perder o contexto
+ * (app foi para segundo plano), as texturas sao recarregadas.
  *
  * Os dados no .astc sao PRE-MULTIPLICADOS pelo alpha (como o OpenFL espera).
  */
@@ -33,8 +36,10 @@ class CompressedTextures
 
 	static var checked:Bool = false;
 	static var supported:Bool = false;
+	static var diag:String = "";
 	static var failed:Map<String, Bool> = new Map();
 	static var loaded:Map<String, String> = new Map(); // "x.png" -> "x.astc" (para recarregar)
+	static var warned:Bool = false;
 
 	public static function init():Void
 	{
@@ -48,23 +53,60 @@ class CompressedTextures
 		}
 	}
 
-	/** A GPU aceita ASTC LDR? */
+	/** A GPU aceita ASTC LDR? (lista de extensoes OU teste real de envio) */
 	public static function isSupported():Bool
 	{
 		if (checked)
 			return supported;
-		checked = true;
 
+		var context = FlxG.stage.context3D;
+		if (context == null)
+		{
+			diag = "context3D ainda nao esta pronto";
+			return false; // nao guarda: tenta de novo na proxima
+		}
+
+		checked = true;
+		supported = false;
+		diag = "";
+
+		// 1) lista de extensoes: aceita qualquer nome que tenha "astc" (com ou sem prefixo GL_/WEBGL_)
 		try
 		{
 			var ext:Array<String> = GL.getSupportedExtensions();
-			supported = ext != null && ext.indexOf("GL_KHR_texture_compression_astc_ldr") >= 0 && FlxG.stage.context3D != null;
+			var found:Array<String> = [];
+			if (ext != null)
+			{
+				for (e in ext)
+					if (e != null && e.toLowerCase().indexOf("astc") >= 0)
+						found.push(e);
+			}
+			diag = "extensoes=" + (ext == null ? "nulo" : Std.string(ext.length)) + " astc=[" + found.join(",") + "]";
+			supported = found.length > 0;
 		}
 		catch (e:Dynamic)
 		{
-			supported = false;
+			diag = "erro ao listar extensoes: " + e;
 		}
-		trace("ASTC suportado pela GPU: " + supported);
+
+		// 2) teste de verdade: sobe um bloco 6x6 e ve se a GPU reclama
+		if (!supported)
+		{
+			try
+			{
+				var tex = context.createRectangleTexture(6, 6, Context3DTextureFormat.BGRA, false);
+				var ok:Bool = uploadAstc(context, tex, 6, 6, 16, new UInt8Array(16));
+				tex.dispose();
+				supported = ok;
+				diag += " teste=" + (ok ? "ok" : "falhou");
+			}
+			catch (e:Dynamic)
+			{
+				diag += " teste-erro=" + e;
+			}
+		}
+
+		trace("ASTC suportado pela GPU: " + supported + " (" + diag + ")");
 		return supported;
 	}
 
@@ -91,12 +133,9 @@ class CompressedTextures
 		if (!astcOnly && !MobileSettings.astcEnabled)
 			return;
 
-		if (!isSupported())
-		{
-			if (astcOnly)
-				warnNoAstc();
+		// com PNG de reserva, so usa ASTC se a GPU aceitar; sem PNG, TENTA de qualquer jeito
+		if (!isSupported() && !astcOnly)
 			return;
-		}
 
 		if (FlxG.bitmap.checkCache(path))
 			return; // ja esta no cache
@@ -107,7 +146,9 @@ class CompressedTextures
 			if (bd == null)
 			{
 				failed.set(path, true);
-				trace("ASTC: arquivo invalido: " + astcId + (astcOnly ? " (APK so com ASTC: a imagem vai faltar)" : ""));
+				trace("ASTC: nao consegui carregar " + astcId);
+				if (astcOnly)
+					warnNoAstc(astcId);
 				return;
 			}
 			FlxG.bitmap.add(bd, false, path);
@@ -117,24 +158,25 @@ class CompressedTextures
 		{
 			failed.set(path, true);
 			trace("ASTC falhou em " + path + ": " + e);
+			if (astcOnly)
+				warnNoAstc(astcId + " (" + e + ")");
 		}
 	}
 
-	static var warned:Bool = false;
-
-	/** APK so com ASTC numa GPU que nao aceita ASTC: avisa uma vez, claramente. */
-	static function warnNoAstc():Void
+	/** APK so com ASTC e o envio para a GPU falhou de verdade: avisa uma vez, com detalhes. */
+	static function warnNoAstc(detail:String):Void
 	{
 		if (warned)
 			return;
 		warned = true;
 
-		var msg:String = "Este APK foi gerado SO com texturas ASTC, mas a GPU deste celular nao suporta ASTC.\n\n"
-			+ "Gere o APK de novo com a opcao 'astc_remove_png' DESLIGADA (o APK leva os PNGs junto).";
+		var msg:String = "Este APK foi gerado SO com texturas ASTC e nao consegui subir uma textura para a GPU.\n\n"
+			+ "Arquivo: " + detail + "\nDetalhes: " + diag + "\n\n"
+			+ "Gere o APK de novo com 'astc_remove_png' DESLIGADA (o APK leva os PNGs junto) e me mande um print desta tela.";
 		trace(msg);
 		try
 		{
-			lime.app.Application.current.window.alert(msg, "Texturas ASTC nao suportadas");
+			lime.app.Application.current.window.alert(msg, "Texturas ASTC");
 		}
 		catch (e:Dynamic) {}
 	}
@@ -167,17 +209,36 @@ class CompressedTextures
 
 		// textura do OpenFL (para ele cuidar do filtro, do desenho e de liberar depois)
 		var tex = context.createRectangleTexture(w, h, Context3DTextureFormat.BGRA, false);
-		var glTex:Dynamic = Reflect.field(tex, "__textureID");
-		if (glTex == null)
+		var data:UInt8Array = UInt8Array.fromBytes(bytes, 16, dataLen);
+
+		if (!uploadAstc(context, tex, w, h, dataLen, data))
 		{
 			tex.dispose();
 			return null;
 		}
 
-		// usa o "bind" do proprio OpenFL (mantem o cache de estado dele certo); se nao achar, GL direto
+		return BitmapData.fromTexture(tex);
+	}
+
+	/**
+	 * Sobe os blocos ASTC para a textura. Devolve false se a GPU der erro de GL.
+	 * Usa o "bind" do proprio OpenFL (mantem o cache de estado dele certo); se nao achar, GL direto.
+	 */
+	static function uploadAstc(context:Dynamic, tex:Dynamic, w:Int, h:Int, dataLen:Int, data:UInt8Array):Bool
+	{
+		var glTex:Dynamic = Reflect.field(tex, "__textureID");
+		if (glTex == null)
+		{
+			diag += " (sem __textureID)";
+			return false;
+		}
+
 		var bind:Dynamic = Reflect.field(context, "__bindGLTexture2D");
 
-		var data:UInt8Array = UInt8Array.fromBytes(bytes, 16, dataLen);
+		// limpa erros antigos do GL (de outras partes do jogo) para nao dar falso negativo
+		var guard:Int = 0;
+		while (GL.getError() != 0 && guard < 16)
+			guard++;
 
 		if (bind != null)
 			Reflect.callMethod(context, bind, [glTex]);
@@ -186,33 +247,35 @@ class CompressedTextures
 
 		// Lime 7.9: (target, level, formato, largura, altura, borda, TAMANHO em bytes, dados)
 		GL.compressedTexImage2D(GL.TEXTURE_2D, 0, GL_ASTC_6x6, w, h, 0, dataLen, data);
-		GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, GL.LINEAR);
-		GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, GL.LINEAR);
-		GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, GL.CLAMP_TO_EDGE);
-		GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, GL.CLAMP_TO_EDGE);
+		var err:Int = GL.getError();
+
+		if (err == 0)
+		{
+			GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, GL.LINEAR);
+			GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, GL.LINEAR);
+			GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, GL.CLAMP_TO_EDGE);
+			GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, GL.CLAMP_TO_EDGE);
+		}
 
 		if (bind != null)
 			Reflect.callMethod(context, bind, [null]);
 		else
 			GL.bindTexture(GL.TEXTURE_2D, null);
 
-		var err:Int = GL.getError();
 		if (err != 0)
 		{
-			trace("ASTC: erro de GL " + err + " em " + astcId);
-			tex.dispose();
-			return null;
+			diag += " (erro GL " + err + ")";
+			trace("ASTC: erro de GL " + err + " ao subir uma textura " + w + "x" + h);
+			return false;
 		}
-
-		return BitmapData.fromTexture(tex);
+		return true;
 	}
 
 	/** O contexto de GL foi recriado (app voltou do segundo plano): sobe as texturas de novo. */
 	static function onContextRestored(_:RenderContext):Void
 	{
 		checked = false;
-		if (!isSupported())
-			return;
+		isSupported();
 
 		for (path => astcId in loaded)
 		{

@@ -1619,7 +1619,13 @@ class PlayState extends MusicBeatState
 
 		if (!paused)
 		{
-			FlxG.sound.playMusic(Paths.inst(PlayState.SONG.song), 1, false);
+			// erro claro se o arquivo da musica nao for achado (no celular o nome precisa bater
+			// certinho; a tela de erro mostra exatamente o caminho que faltou)
+			var instPath:String = Paths.inst(PlayState.SONG.song);
+			if (!openfl.Assets.exists(instPath))
+				throw "Musica nao encontrada: " + instPath + "\n(confira o nome da pasta em assets/songs e se o arquivo e Inst.ogg)";
+
+			FlxG.sound.playMusic(instPath, 1, false);
 		}
 
 		FlxG.sound.music.onComplete = endSong;
@@ -1685,7 +1691,17 @@ class PlayState extends MusicBeatState
 		curSong = songData.song;
 
 		if (SONG.needsVoices)
-			vocals = new FlxSound().loadEmbedded(Paths.voices(PlayState.SONG.song));
+		{
+			var voicesPath:String = Paths.voices(PlayState.SONG.song);
+			if (openfl.Assets.exists(voicesPath))
+				vocals = new FlxSound().loadEmbedded(voicesPath);
+			else
+			{
+				// sem Voices.ogg: toca so o instrumental em vez de dar crash
+				trace("Voices nao encontrado: " + voicesPath);
+				vocals = new FlxSound();
+			}
+		}
 		else
 			vocals = new FlxSound();
 

@@ -332,7 +332,15 @@ class FreeplayState extends MusicBeatState
 		#end
 
 		#if PRELOAD_ALL
-		FlxG.sound.playMusic(Paths.inst(songs[curSelected].songName), 0);
+		// previa da musica; se o arquivo faltar ou nao decodificar, nao derruba o menu
+		try
+		{
+			FlxG.sound.playMusic(Paths.inst(songs[curSelected].songName), 0);
+		}
+		catch (e:Dynamic)
+		{
+			trace("Freeplay: nao consegui tocar a previa: " + e);
+		}
 		#end
 
 		var bullShit:Int = 0;
