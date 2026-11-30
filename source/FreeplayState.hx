@@ -264,15 +264,6 @@ class FreeplayState extends MusicBeatState
 		{
 			var poop:String = Highscore.formatSong(songs[curSelected].songName.toLowerCase(), curDifficulty);
 
-			// se essa musica nao tem o chart da dificuldade escolhida (ex.: so existe o NORMAL),
-			// volta para NORMAL em vez de dar crash ao carregar o JSON
-			if (!openfl.Assets.exists(Paths.json(songs[curSelected].songName.toLowerCase() + '/' + poop.toLowerCase())))
-			{
-				curDifficulty = 1;
-				changeDiff();
-				poop = Highscore.formatSong(songs[curSelected].songName.toLowerCase(), curDifficulty);
-			}
-
 			trace(poop);
 
 			PlayState.SONG = Song.loadFromJson(poop, songs[curSelected].songName.toLowerCase());
